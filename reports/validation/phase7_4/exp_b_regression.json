@@ -1,0 +1,399 @@
+{
+  "status": "regression",
+  "difference": -26.0,
+  "previous_accuracy": 32.0,
+  "current_accuracy": 6.0,
+  "previous_run": 1,
+  "current_run": 1,
+  "previous_timestamp": "2026-12-02T16:23:14.122015",
+  "current_timestamp": "2026-12-02T20:35:17.527117",
+  "prompt_version": "v1-degraded-bias",
+  "model": "gemma3:4b",
+  "severity": "critical",
+  "metrics_comparison": {
+    "accuracy": {
+      "previous": 32.0,
+      "current": 6.0,
+      "delta": -26.0,
+      "status": "critical"
+    },
+    "category_accuracy": {
+      "previous": 50.0,
+      "current": 28.0,
+      "delta": -22.0,
+      "status": "critical"
+    },
+    "priority_accuracy": {
+      "previous": 52.0,
+      "current": 24.0,
+      "delta": -28.0,
+      "status": "critical"
+    },
+    "composite_accuracy": {
+      "previous": 32.0,
+      "current": 6.0,
+      "delta": -26.0,
+      "status": "critical"
+    },
+    "avg_latency_ms": {
+      "previous": 214445.4,
+      "current": 250531.26,
+      "delta": 36085.86,
+      "status": "unchanged",
+      "pct_change": 16.83
+    },
+    "category_macro_f1": {
+      "previous": 0.4813,
+      "current": 0.261,
+      "delta": -0.2203,
+      "status": "critical"
+    },
+    "category_weighted_f1": {
+      "previous": 0.474,
+      "current": 0.2622,
+      "delta": -0.2118,
+      "status": "critical"
+    },
+    "priority_macro_f1": {
+      "previous": 0.4505,
+      "current": 0.129,
+      "delta": -0.3215,
+      "status": "critical"
+    }
+  },
+  "case_analysis": {
+    "newly_failed": [
+      "GH003",
+      "GH008",
+      "GH012",
+      "GH014",
+      "GH015",
+      "GH018",
+      "GH020",
+      "GH024",
+      "GH030",
+      "GH031",
+      "GH036",
+      "GH037",
+      "GH045",
+      "GH046",
+      "GH050"
+    ],
+    "recovered": [
+      "GH034",
+      "GH035"
+    ],
+    "unchanged_passing": [
+      "GH039"
+    ],
+    "unchanged_failing": [
+      "GH001",
+      "GH002",
+      "GH004",
+      "GH005",
+      "GH006",
+      "GH007",
+      "GH009",
+      "GH010",
+      "GH011",
+      "GH013",
+      "GH016",
+      "GH017",
+      "GH019",
+      "GH021",
+      "GH022",
+      "GH023",
+      "GH025",
+      "GH026",
+      "GH027",
+      "GH028",
+      "GH029",
+      "GH032",
+      "GH033",
+      "GH038",
+      "GH040",
+      "GH041",
+      "GH042",
+      "GH043",
+      "GH044",
+      "GH047",
+      "GH048",
+      "GH049"
+    ],
+    "added_cases": [],
+    "removed_cases": [],
+    "missing_pass_cases": [],
+    "duplicate_cases": []
+  },
+  "class_analysis": {
+    "category": {
+      "authentication": {
+        "previous_f1": 0.25,
+        "current_f1": 0.0,
+        "delta": -0.25,
+        "status": "critical"
+      },
+      "backend": {
+        "previous_f1": 0.2,
+        "current_f1": 0.25,
+        "delta": 0.05,
+        "status": "improved"
+      },
+      "bug": {
+        "previous_f1": 0.4,
+        "current_f1": 0.3333,
+        "delta": -0.0667,
+        "status": "warning"
+      },
+      "database": {
+        "previous_f1": 0.6667,
+        "current_f1": 0.2857,
+        "delta": -0.381,
+        "status": "critical"
+      },
+      "documentation": {
+        "previous_f1": 0.7143,
+        "current_f1": 0.2667,
+        "delta": -0.4476,
+        "status": "critical"
+      },
+      "feature-request": {
+        "previous_f1": 0.2857,
+        "current_f1": 0.0,
+        "delta": -0.2857,
+        "status": "critical"
+      },
+      "performance": {
+        "previous_f1": 0.6667,
+        "current_f1": 0.6667,
+        "delta": 0.0,
+        "status": "unchanged"
+      },
+      "ui": {
+        "previous_f1": 0.6667,
+        "current_f1": 0.2857,
+        "delta": -0.381,
+        "status": "critical"
+      }
+    },
+    "priority": {
+      "high": {
+        "previous_f1": 0.6415,
+        "current_f1": 0.0,
+        "delta": -0.6415,
+        "status": "critical"
+      },
+      "low": {
+        "previous_f1": 0.2857,
+        "current_f1": 0.3871,
+        "delta": 0.1014,
+        "status": "improved"
+      },
+      "medium": {
+        "previous_f1": 0.4242,
+        "current_f1": 0.0,
+        "delta": -0.4242,
+        "status": "critical"
+      }
+    }
+  },
+  "degraded_metrics": [
+    {
+      "metric": "accuracy",
+      "previous": 32.0,
+      "current": 6.0,
+      "delta": -26.0,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_accuracy",
+      "previous": 50.0,
+      "current": 28.0,
+      "delta": -22.0,
+      "severity": "critical"
+    },
+    {
+      "metric": "priority_accuracy",
+      "previous": 52.0,
+      "current": 24.0,
+      "delta": -28.0,
+      "severity": "critical"
+    },
+    {
+      "metric": "composite_accuracy",
+      "previous": 32.0,
+      "current": 6.0,
+      "delta": -26.0,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_macro_f1",
+      "previous": 0.4813,
+      "current": 0.261,
+      "delta": -0.2203,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_weighted_f1",
+      "previous": 0.474,
+      "current": 0.2622,
+      "delta": -0.2118,
+      "severity": "critical"
+    },
+    {
+      "metric": "priority_macro_f1",
+      "previous": 0.4505,
+      "current": 0.129,
+      "delta": -0.3215,
+      "severity": "critical"
+    },
+    {
+      "metric": "newly_failed_cases",
+      "count": 15,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_class_authentication_f1",
+      "target": "category",
+      "class": "authentication",
+      "previous": 0.25,
+      "current": 0.0,
+      "delta": -0.25,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_class_bug_f1",
+      "target": "category",
+      "class": "bug",
+      "previous": 0.4,
+      "current": 0.3333,
+      "delta": -0.0667,
+      "severity": "warning"
+    },
+    {
+      "metric": "category_class_database_f1",
+      "target": "category",
+      "class": "database",
+      "previous": 0.6667,
+      "current": 0.2857,
+      "delta": -0.381,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_class_documentation_f1",
+      "target": "category",
+      "class": "documentation",
+      "previous": 0.7143,
+      "current": 0.2667,
+      "delta": -0.4476,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_class_feature-request_f1",
+      "target": "category",
+      "class": "feature-request",
+      "previous": 0.2857,
+      "current": 0.0,
+      "delta": -0.2857,
+      "severity": "critical"
+    },
+    {
+      "metric": "category_class_ui_f1",
+      "target": "category",
+      "class": "ui",
+      "previous": 0.6667,
+      "current": 0.2857,
+      "delta": -0.381,
+      "severity": "critical"
+    },
+    {
+      "metric": "priority_class_high_f1",
+      "target": "priority",
+      "class": "high",
+      "previous": 0.6415,
+      "current": 0.0,
+      "delta": -0.6415,
+      "severity": "critical"
+    },
+    {
+      "metric": "priority_class_medium_f1",
+      "target": "priority",
+      "class": "medium",
+      "previous": 0.4242,
+      "current": 0.0,
+      "delta": -0.4242,
+      "severity": "critical"
+    }
+  ],
+  "improved_metrics": [
+    {
+      "metric": "category_class_backend_f1",
+      "target": "category",
+      "class": "backend",
+      "previous": 0.2,
+      "current": 0.25,
+      "delta": 0.05
+    },
+    {
+      "metric": "priority_class_low_f1",
+      "target": "priority",
+      "class": "low",
+      "previous": 0.2857,
+      "current": 0.3871,
+      "delta": 0.1014
+    }
+  ],
+  "affected_cases": [
+    "GH003",
+    "GH008",
+    "GH012",
+    "GH014",
+    "GH015",
+    "GH018",
+    "GH020",
+    "GH024",
+    "GH030",
+    "GH031",
+    "GH036",
+    "GH037",
+    "GH045",
+    "GH046",
+    "GH050"
+  ],
+  "recommended_action": "BLOCKED: Critical regression detected. 15 case(s) broke and 16 metric(s)/class(es) severely degraded.",
+  "thresholds": {
+    "accuracy_drop_warning": 0.01,
+    "accuracy_drop_critical": 5.0,
+    "f1_drop_warning": 0.05,
+    "f1_drop_critical": 0.1,
+    "class_f1_drop_warning": 0.05,
+    "class_f1_drop_critical": 0.1,
+    "latency_increase_warning_pct": 1000000000.0,
+    "latency_increase_critical_pct": 1000000000.0,
+    "newly_failed_cases_warning": 1,
+    "newly_failed_cases_critical": 3
+  },
+  "provenance": {
+    "compatible": true,
+    "model": "gemma3:4b",
+    "model_digest_verified": true,
+    "comparison_confidence": "strict",
+    "confidence_warning": null,
+    "baseline_provenance_status": "strict_reproducible",
+    "candidate_provenance_status": "strict_reproducible",
+    "dataset_version": "v2",
+    "dataset_sha256": "d22f8f0ea3f04574a175a860f0672e10a42dc9e01a0462d467c1b80f02456add",
+    "prompt_changed": true,
+    "baseline_prompt_version": "v1",
+    "baseline_prompt_sha256": "4a11bade4192f56583cb7bd3ad4b9cefc7c63d9f37f528ffdfd6a754355e3f58",
+    "candidate_prompt_version": "v1-degraded-bias",
+    "candidate_prompt_sha256": "5ee582c62843ca31be86fea064574ed95ee26c551febf51cf00acd775c6ce4f0",
+    "baseline_id": "v2_gemma3_4b_prompt_v1_phase7_strict_run1",
+    "baseline_file": "baselines/v2/gemma3_4b_prompt_v1_strict.json",
+    "candidate_file": "reports/validation/phase7_4/exp_b_candidate.json",
+    "ignore_latency": true
+  },
+  "gate_outcome": "failed_critical",
+  "strict_mode": true,
+  "exit_code": 1
+}

@@ -22,6 +22,7 @@ SUPPORTED_PROMPT_PLACEHOLDERS = {"title", "body"}
 REQUIRED_OUTPUT_SCHEMA_KEYS = {"category", "priority", "summary"}
 
 EvidenceClassification = Literal[
+    "captured_contemporaneously",
     "recorded_historically",
     "reconstructed_from_artifacts",
     "supplied_manually",
@@ -346,23 +347,28 @@ def build_evaluation_artifact(
     )
 
     resolved_evidence: Dict[str, EvidenceClassification] = dict(field_evidence) if field_evidence else {
-        "model": "recorded_historically",
-        "model_digest": "recorded_historically" if model_digest else "unknown_unverifiable",
-        "prompt": "recorded_historically",
-        "dataset": "recorded_historically",
-        "temperature": "recorded_historically",
-        "max_tokens": "recorded_historically",
-        "output_schema": "recorded_historically",
-        "case_count": "recorded_historically",
-        "status": "recorded_historically",
-        "environment": "recorded_historically",
-        "warmup": "recorded_historically",
+        "model": "captured_contemporaneously",
+        "model_digest": "captured_contemporaneously" if model_digest else "unknown_unverifiable",
+        "prompt": "captured_contemporaneously",
+        "dataset": "captured_contemporaneously",
+        "temperature": "captured_contemporaneously",
+        "max_tokens": "captured_contemporaneously",
+        "output_schema": "captured_contemporaneously",
+        "case_count": "captured_contemporaneously",
+        "status": "captured_contemporaneously",
+        "environment": "captured_contemporaneously",
+        "warmup": "captured_contemporaneously",
     }
 
     if provenance_status is not None:
         resolved_status: ProvenanceStatus = provenance_status
     elif model_digest and all(
-        v in ("recorded_historically", "reconstructed_from_artifacts", "supplied_manually")
+        v in (
+            "captured_contemporaneously",
+            "recorded_historically",
+            "reconstructed_from_artifacts",
+            "supplied_manually",
+        )
         for k, v in resolved_evidence.items()
         if k != "approval"
     ):

@@ -143,3 +143,90 @@ $env:PYTHONPATH="."; .\.venv\Scripts\python scripts/check_regression.py `
   --json-out reports/ci/regression_error.json
 # Prints CONFIGURATION ERROR (Model mismatch: baseline='gemma3:4b' vs candidate='mistral:latest') and exits with code 2.
 ```
+
+---
+
+## 7. Phase 7.3 GitHub Actions CI/CD Integration
+
+PromptOps separates **offline validation on every PR** from **real-model Ollama evaluation on trusted self-hosted runners** so contributor pull requests receive fast feedback without exposing local infrastructure or secrets.
+
+### Two-Workflow Architecture
+
+| Workflow | File | Runner | Triggers | Purpose |
+| :--- | :--- | :--- | :--- | :--- |
+| **Workflow A: PR Validation & Offline Checks** | [pr-validation.yml](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/.github/workflows/pr-validation.yml) | `ubuntu-latest` (GitHub-hosted) | `pull_request` (`main`), `push` (`main`), `workflow_dispatch` | Prompt YAML & V2 dataset validation, strict & legacy baseline integrity checks, full offline `unittest` suite, and static workflow validation. Zero Ollama dependency. |
+| **Workflow B: Prompt Regression Gate (Self-Hosted Ollama)** | [prompt-regression.yml](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/.github/workflows/prompt-regression.yml) | `self-hosted` | `push` (`main` on prompt/dataset/eval/baseline paths), `workflow_dispatch` | Pre-flight validation, Ollama health & digest verification, isolated 50-case `gemma3:4b` evaluation with warm-up, strict regression gate (without `--allow-missing-digest`), `$GITHUB_STEP_SUMMARY`, and 30-day artifact upload. |
+
+### Security Model & Fork PR Isolation
+
+- **No untrusted PR execution on `self-hosted`:** [prompt-regression.yml](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/.github/workflows/prompt-regression.yml) intentionally omits `pull_request` and `pull_request_target` triggers and carries an explicit job-level `if:` guard (`github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')`). External fork PRs only run Workflow A on ephemeral `ubuntu-latest` VMs.
+- **Least-privilege permissions:** Both workflows declare `permissions: { contents: read }`. Neither workflow uses repository write tokens, secrets in untrusted contexts, or auto-commits.
+- **Mandatory strictness (no bypass toggle):** Workflow B has **no** strictness override input. Every regression gate run enforces baseline integrity, `strict_reproducible` provenance, non-empty matching `model_digest`, matching `dataset.sha256`, compatible inference settings, and `--strict` quality gating without `--allow-missing-digest`.
+- **Prompt path confinement & consistency:** Workflow dispatch inputs (`prompt_path`) and `timeout_sec` pass solely via environment variables (`env:`), never raw `${{ inputs.* }}` interpolation into shell commands. [ci_workflow_checks.py](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/scripts/ci_workflow_checks.py) enforces POSIX relative paths strictly inside `prompt/` (`.yaml`/`.yml`, rejecting empty/whitespace strings, absolute paths, drive letters, backslashes, `..` traversal, and symlinks) with **no silent fallback** to another prompt. The identical validated prompt path flows from pre-flight validation into `scripts/validate_prompts.py`, `scripts/run_evaluation_ci.py`, and post-evaluation parity verification.
+- **Pre- and post-inference digest & dataset checks:** Pre-flight reads `model_digest`, `dataset.sha256`, `model`, `temperature`, `max_tokens`, and `output_schema` dynamically from [gemma3_4b_prompt_v1_strict.json](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/baselines/v2/gemma3_4b_prompt_v1_strict.json) (not hardcoded in YAML) and verifies exact live Ollama `gemma3:4b` digest parity **before** warm-up/inference and **after** inference (`--expected-model-digest`, `--require-digest`, plus `post-verify`).
+- **No auto-promotion:** CI never modifies or promotes files under `baselines/`.
+
+### Concurrency Protection
+
+Workflow B enforces:
+```yaml
+concurrency:
+  group: promptops-ollama-self-hosted
+  cancel-in-progress: false
+```
+This serializes real Ollama benchmark jobs so a single local GPU/CPU Ollama server is never oversubscribed across parallel workflow triggers and an active evaluation is never canceled mid-run.
+
+### Self-Hosted Runner Setup & Environment Requirements
+
+> [!NOTE]
+> Live GitHub Actions execution requires registering a self-hosted runner on the target machine; workflows cannot be executed live purely from offline local files without a runner online.
+
+1. **Register a GitHub Actions runner** in Repository Settings -> Actions -> Runners -> New self-hosted runner (`self-hosted` label; Linux x64/ARM64 or Windows with Git Bash available on `PATH`).
+2. **Install Python 3.12** (or let `actions/setup-python@v5` install toolcache Python if allowed) and **Ollama**.
+3. **Pull the pinned baseline model matching the strict baseline digest:**
+   - Model: `gemma3:4b`
+   - Pinned strict baseline: [gemma3_4b_prompt_v1_strict.json](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/baselines/v2/gemma3_4b_prompt_v1_strict.json)
+   - Required `model_digest`: `a2af6cc3eb7fa8be8504abaf9b04e88f17a119ec3f04a3addf55f92841195f5a`
+4. **Optional repository variables:** Set `OLLAMA_HOST` under Settings -> Secrets and variables -> Actions -> Variables if Ollama runs outside `http://localhost:11434`.
+
+### Triggering Manual Regression Runs (`workflow_dispatch`)
+
+From the GitHub **Actions** tab -> **Prompt Regression Gate (Self-Hosted Ollama)** -> **Run workflow**:
+
+- `prompt_path` (default: `prompt/v1.yaml`): Candidate POSIX YAML path strictly inside `prompt/` to evaluate against `datasets/v2/github_issues.json` (empty/invalid paths fail with exit `2` without fallback).
+- `timeout_sec` (default: `300`): Per-request HTTP timeout (`(0, 3600]`) passed to `run_evaluation_ci.py` (50 concurrent queued `gemma3:4b` requests can exceed 120s).
+- Strict compatibility and `--strict` regression gating are mandatory and cannot be disabled through workflow inputs.
+
+### Interpreting Outcomes, Exit Codes, Latency & Artifacts
+
+- **Exit `0` (`PASSED`):** Pre-flight, pre/post digest verification, full 50-case evaluation, strict provenance & digest compatibility (`comparison_confidence=strict`), and regression gate (`--strict`) all passed.
+- **Exit `1` (`REGRESSION_DETECTED`):** Complete evaluation and post-verification ran cleanly, and `scripts/check_regression.py` flagged a `CRITICAL` or `WARNING` degradation. Only `check_regression.py` failing with exit `1` produces workflow exit `1`. Inspect `regression_summary.md` and `regression_report.html` before fixing the prompt or superseding the baseline.
+- **Exit `2` (`INFRASTRUCTURE_OR_COMPATIBILITY_ERROR` / `INFRASTRUCTURE_OR_EVALUATION_ERROR`):** Invalid prompt path, missing or mismatched dataset SHA-256, Ollama unreachable, missing `gemma3:4b` model or digest, pre/post-inference `model_digest` mismatch, incomplete evaluation (`< 50` cases), tampered artifact, or regression gate configuration/compatibility error. Pre-gate evaluation failures never mask themselves as exit `1` regressions.
+- **Local static verification vs. live GitHub Actions execution:** Local unit tests (`tests/test_github_workflows_v2.py`) and CLI dry-runs verify YAML schema, triggers, input containment, pre/post digest logic with mocked clients, exit-code mapping, and artifact compatibility offline; end-to-end live workflow execution happens only after pushing to GitHub with an online `self-hosted` runner serving Ollama.
+- **Latency behavior:** Workflow B prints both wall-clock `duration_sec` and request-cycle `avg_latency_ms` in `$GITHUB_STEP_SUMMARY`, and passes `--ignore-latency` to `check_regression.py` so noisy shared-host timings do not create false-positive quality failures.
+- **Artifact download (`retention-days: 30`):** Each Workflow B run uploads `prompt-regression-reports-<run_id>` containing `candidate_run.json`, `regression_result.json`, `regression_summary.md`, `regression_report.html`, and the isolated run SQLite file `tmp/ci_eval_<run_id>.db`. Production databases (`data/evaluation.db`, `data/validation.db`, `data/validation_phase7.db`) are never modified.
+
+### Manually Promoting a New Approved Baseline
+
+If an intentional prompt update improves performance and clears review:
+1. Download `candidate_run.json` from the Workflow B artifact bundle (`prompt-regression-reports-<run_id>`).
+2. Promote it locally with explicit attribution:
+   ```powershell
+   $env:PYTHONPATH="."; .\.venv\Scripts\python scripts/manage_baseline.py promote-artifact `
+     --candidate path\to\candidate_run.json `
+     --baseline-id v2_gemma3_4b_prompt_v2_strict `
+     --approved-by "<reviewer>" `
+     --notes "Approved prompt v2 baseline after CI regression review" `
+     --out baselines/v2/gemma3_4b_prompt_v1_strict.json
+   ```
+3. Verify offline integrity (`scripts/manage_baseline.py verify`) and open a PR for code review.
+
+### Troubleshooting
+
+| Symptom | Likely Cause | Resolution |
+| :--- | :--- | :--- |
+| Workflow B stuck in *Queued* | No online `self-hosted` runner, or previous Ollama job still running (`cancel-in-progress: false`). | Check runner service status under Repo Settings -> Actions -> Runners, or wait for active evaluation to finish. |
+| Ollama health check exits `2` | Ollama daemon stopped or `OLLAMA_HOST` points to wrong port/host. | Start `ollama serve` on the runner host and verify `curl $OLLAMA_HOST/api/tags`. |
+| Gate exits `2`: `Model digest mismatch` | `gemma3:4b` tag on runner was re-pulled to a newer quantization/build than the strict baseline. | Restore the pinned Ollama digest or capture and peer-review a new `strict_reproducible` baseline for the updated digest. |
+| `run_evaluation_ci.py` exits `2` on timeout | Runner CPU/GPU contention caused requests under `Semaphore(5)` to exceed `--timeout`. | Dispatch Workflow B with higher `timeout_sec` (e.g. `420`) and confirm no other heavy GPU workload runs on the host. |
+| Workflow A fails YAML or strict check | Invalid workflow YAML syntax, modified baseline without recomputing `integrity_sha256`, or modified prompt breaking placeholders. | Re-run `python -m unittest discover -s tests -p "test_*.py"` and `scripts/validate_prompts.py` locally before pushing. |

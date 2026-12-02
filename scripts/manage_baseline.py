@@ -164,9 +164,14 @@ def main() -> int:
                 source_run_id=candidate.provenance.run_id,
                 notes=args.notes,
             )
+            updated_evidence = dict(candidate.provenance.field_evidence)
+            updated_evidence["approval"] = "supplied_manually"
             baseline = candidate.model_copy(
                 update={
                     "artifact_type": "baseline",
+                    "provenance": candidate.provenance.model_copy(
+                        update={"field_evidence": updated_evidence}
+                    ),
                     "approval": approval,
                 }
             ).with_integrity_digest()

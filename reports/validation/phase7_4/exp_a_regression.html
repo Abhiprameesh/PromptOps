@@ -1,0 +1,1822 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PromptOps Evaluation Report — Run #1</title>
+<style>
+
+:root {
+    --bg-primary: #0f172a;
+    --bg-surface: #1e293b;
+    --bg-card: #273549;
+    --border-color: #334155;
+    --text-primary: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #60a5fa;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.5;
+    padding: 24px;
+}
+
+.report-container {
+    max-width: 1280px;
+    margin: 0 auto;
+}
+
+/* Header */
+.report-header {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.logo {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+}
+
+.report-title {
+    font-size: 26px;
+    font-weight: 800;
+    margin-bottom: 16px;
+}
+
+.meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    font-size: 14px;
+    color: var(--text-muted);
+}
+
+.meta-item b {
+    color: var(--text-primary);
+}
+
+/* Sections */
+.section {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.section-title {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 10px;
+}
+
+.subsection-title {
+    font-size: 16px;
+    font-weight: 600;
+    margin: 16px 0 10px 0;
+    color: var(--text-primary);
+}
+
+/* KPI Grids */
+.kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.kpi-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+}
+
+.kpi-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.kpi-value {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.summary-counts-bar {
+    background-color: var(--bg-card);
+    border-radius: 6px;
+    padding: 10px 16px;
+    display: flex;
+    gap: 24px;
+    font-size: 14px;
+}
+
+/* Grids */
+.grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+}
+
+@media (max-width: 900px) {
+    .grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Tables */
+.report-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    margin-top: 8px;
+}
+
+.report-table th, .report-table td {
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    text-align: left;
+}
+
+.report-table th {
+    background-color: var(--bg-card);
+    color: var(--text-muted);
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.5px;
+}
+
+.report-table tbody tr:hover {
+    background-color: rgba(255, 255, 255, 0.02);
+}
+
+.table-summary-row {
+    background-color: var(--bg-card);
+    font-weight: 600;
+}
+
+.cm-table td, .cm-table th {
+    text-align: center;
+}
+
+.cm-match {
+    background-color: rgba(34, 197, 94, 0.15);
+    font-weight: bold;
+    color: var(--success);
+}
+
+/* Badges */
+.badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.badge-primary { background-color: rgba(59, 130, 246, 0.2); color: var(--accent); }
+.badge-success { background-color: rgba(34, 197, 94, 0.2); color: var(--success); }
+.badge-warning { background-color: rgba(245, 158, 11, 0.2); color: var(--warning); }
+.badge-danger  { background-color: rgba(239, 68, 68, 0.2); color: var(--danger); }
+.badge-neutral { background-color: rgba(148, 163, 184, 0.2); color: var(--text-muted); }
+
+/* Callouts */
+.callout {
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    border-left: 4px solid;
+}
+
+.callout-info    { background-color: rgba(59, 130, 246, 0.1); border-color: var(--accent); }
+.callout-success { background-color: rgba(34, 197, 94, 0.1); border-color: var(--success); }
+.callout-warning { background-color: rgba(245, 158, 11, 0.1); border-color: var(--warning); }
+.callout-danger  { background-color: rgba(239, 68, 68, 0.1); border-color: var(--danger); }
+
+/* Progress bar */
+.progress-bar-wrap {
+    background-color: var(--bg-primary);
+    border-radius: 4px;
+    height: 18px;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+}
+
+.progress-bar-fill {
+    background-color: var(--accent);
+    height: 100%;
+    transition: width 0.3s ease;
+}
+
+.progress-text {
+    position: absolute;
+    width: 100%;
+    text-align: center;
+    font-size: 11px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+}
+
+/* Latency Bar Distribution */
+.latency-container {
+    max-height: 350px;
+    overflow-y: auto;
+    padding-right: 8px;
+}
+
+.latency-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+    font-size: 12px;
+}
+
+.latency-label {
+    width: 90px;
+    flex-shrink: 0;
+}
+
+.latency-bar-track {
+    flex-grow: 1;
+    background-color: var(--bg-card);
+    height: 12px;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.latency-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+}
+
+.bar-success { background-color: var(--success); }
+.bar-danger  { background-color: var(--danger); }
+
+.latency-value {
+    width: 70px;
+    text-align: right;
+    font-weight: 600;
+}
+
+/* Helpers */
+.text-accent  { color: var(--accent); }
+.text-success { color: var(--success); }
+.text-warning { color: var(--warning); }
+.text-danger  { color: var(--danger); }
+
+code {
+    background-color: rgba(0,0,0,0.3);
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+/* Footer */
+.report-footer {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border-color);
+}
+
+</style>
+</head>
+<body>
+
+<div class="report-container">
+
+    <!-- Header Section -->
+    <header class="report-header">
+        <div class="brand">
+            <span class="logo">🤖 PromptOps</span>
+            <span class="badge badge-primary">Evaluation Engine V2</span>
+        </div>
+        <h1 class="report-title">Evaluation & Regression Report</h1>
+        <div class="meta-row">
+            <span class="meta-item"><b>Run ID:</b> #1</span>
+            <span class="meta-item"><b>Prompt Version:</b> <code>v1</code></span>
+            <span class="meta-item"><b>Model:</b> <code>gemma3:4b</code></span>
+            <span class="meta-item"><b>Timestamp:</b> 2026-12-02T20:21:14.356008</span>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    
+    <section class="section">
+        <h2 class="section-title">📊 Evaluation Overview</h2>
+        
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <span class="kpi-label">Overall Accuracy</span>
+                <span class="kpi-value text-accent">32.00%</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Category Accuracy</span>
+                <span class="kpi-value">50.00%</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Priority Accuracy</span>
+                <span class="kpi-value">52.00%</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Composite Accuracy</span>
+                <span class="kpi-value">32.00%</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Category Macro F1</span>
+                <span class="kpi-value">0.4813</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Category Weighted F1</span>
+                <span class="kpi-value">0.4740</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Priority Macro F1</span>
+                <span class="kpi-value">0.4505</span>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-label">Average Latency</span>
+                <span class="kpi-value">200481.84 ms</span>
+            </div>
+        </div>
+
+        <div class="summary-counts-bar">
+            <span><b>Total Cases:</b> 50</span>
+            <span class="text-success"><b>Passed:</b> 16</span>
+            <span class="text-danger"><b>Failed:</b> 34</span>
+            <span><b>Success Rate:</b> 32.0%</span>
+        </div>
+    </section>
+
+    
+    <section class="section">
+        <h2 class="section-title">🚨 Regression Detection & CI/CD Gate</h2>
+
+        <div class="callout callout-success">
+            <h3 style="margin-top:0;">🟢 Status: IMPROVED (Severity: NONE)</h3>
+            <p><b>Recommended Action:</b> APPROVED: Performance improved (+0.0% accuracy, 0 case(s) recovered). Safe to deploy.</p>
+            <p style="margin-bottom:0; font-size:12px;">Baseline Run #1 vs Current Run #1</p>
+        </div>
+
+        <h3 class="subsection-title">Key Metrics Comparison</h3>
+        <table class="report-table">
+            <thead>
+                <tr>
+                    <th>Metric</th>
+                    <th>Baseline (Run #1)</th>
+                    <th>Current (Run #1)</th>
+                    <th>Delta</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                
+            <tr>
+                <td><b>accuracy</b></td>
+                <td>32.00%</td>
+                <td>32.00%</td>
+                <td>0.00%</td>
+                <td><span class="badge badge-neutral">UNCHANGED</span></td>
+            </tr>
+
+            <tr>
+                <td><b>category_accuracy</b></td>
+                <td>50.00%</td>
+                <td>50.00%</td>
+                <td>0.00%</td>
+                <td><span class="badge badge-neutral">UNCHANGED</span></td>
+            </tr>
+
+            <tr>
+                <td><b>priority_accuracy</b></td>
+                <td>52.00%</td>
+                <td>52.00%</td>
+                <td>0.00%</td>
+                <td><span class="badge badge-neutral">UNCHANGED</span></td>
+            </tr>
+
+            <tr>
+                <td><b>composite_accuracy</b></td>
+                <td>32.00%</td>
+                <td>32.00%</td>
+                <td>0.00%</td>
+                <td><span class="badge badge-neutral">UNCHANGED</span></td>
+            </tr>
+
+            <tr>
+                <td><b>avg_latency_ms</b></td>
+                <td>214445.40 ms</td>
+                <td>200481.84 ms</td>
+                <td>-13963.56 ms</td>
+                <td><span class="badge badge-success">IMPROVED</span></td>
+            </tr>
+
+            <tr>
+                <td><b>category_macro_f1</b></td>
+                <td>0.4813</td>
+                <td>0.4813</td>
+                <td>0.0000</td>
+                <td><span class="badge badge-neutral">UNCHANGED</span></td>
+            </tr>
+
+            <tr>
+                <td><b>category_weighted_f1</b></td>
+                <td>0.4740</td>
+                <td>0.4740</td>
+                <td>0.0000</td>
+                <td><span class="badge badge-neutral">UNCHANGED</span></td>
+            </tr>
+
+            <tr>
+                <td><b>priority_macro_f1</b></td>
+                <td>0.4505</td>
+                <td>0.4505</td>
+                <td>0.0000</td>
+                <td><span class="badge badge-neutral">UNCHANGED</span></td>
+            </tr>
+
+            </tbody>
+        </table>
+
+        <div class='grid-2' style='margin-top:15px;'><div><h4>⚠️ Degraded Metrics & Classes</h4><ul><li>None</li></ul></div><div><h4>🟢 Improved Metrics & Classes</h4><ul><li><b>avg_latency_ms</b>: <code>+-13963.56</code></li></ul></div></div>
+
+        <h3 class="subsection-title">Case-Level Churn Breakdown</h3>
+        
+        <div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr); margin-top: 15px;">
+            <div class="kpi-card"><span class="kpi-label">🔴 Newly Failed</span><span class="kpi-value text-danger">0</span></div>
+            <div class="kpi-card"><span class="kpi-label">🟢 Recovered</span><span class="kpi-value text-success">0</span></div>
+            <div class="kpi-card"><span class="kpi-label">⚪ Unchanged Passing</span><span class="kpi-value">16</span></div>
+            <div class="kpi-card"><span class="kpi-label">⚪ Unchanged Failing</span><span class="kpi-value">34</span></div>
+            <div class="kpi-card"><span class="kpi-label">➕ Added Cases</span><span class="kpi-value">0</span></div>
+            <div class="kpi-card"><span class="kpi-label">➖ Removed Cases</span><span class="kpi-value">0</span></div>
+            <div class="kpi-card"><span class="kpi-label">⚠️ Missing Pass Info</span><span class="kpi-value">0</span></div>
+            <div class="kpi-card"><span class="kpi-label">⚠️ Duplicate IDs</span><span class="kpi-value">0</span></div>
+        </div>
+
+        
+    </section>
+
+    
+    <section class="section">
+        <h2 class="section-title">🎯 Classification Performance Analysis</h2>
+        <div class="grid-2">
+            <div>
+                <h3 class="subsection-title">🏷️ Category Performance</h3>
+                
+            <table class="report-table" style="margin-top:10px;">
+                <thead>
+                    <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1 Score</th><th>Support</th></tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td><code>authentication</code></td>
+                    <td>0.5000</td>
+                    <td>0.1667</td>
+                    <td><b>0.2500</b></td>
+                    <td>6</td>
+                </tr>
+
+                <tr>
+                    <td><code>backend</code></td>
+                    <td>0.3333</td>
+                    <td>0.1429</td>
+                    <td><b>0.2000</b></td>
+                    <td>7</td>
+                </tr>
+
+                <tr>
+                    <td><code>bug</code></td>
+                    <td>0.2778</td>
+                    <td>0.7143</td>
+                    <td><b>0.4000</b></td>
+                    <td>7</td>
+                </tr>
+
+                <tr>
+                    <td><code>database</code></td>
+                    <td>1.0000</td>
+                    <td>0.5000</td>
+                    <td><b>0.6667</b></td>
+                    <td>6</td>
+                </tr>
+
+                <tr>
+                    <td><code>documentation</code></td>
+                    <td>0.6250</td>
+                    <td>0.8333</td>
+                    <td><b>0.7143</b></td>
+                    <td>6</td>
+                </tr>
+
+                <tr>
+                    <td><code>feature-request</code></td>
+                    <td>1.0000</td>
+                    <td>0.1667</td>
+                    <td><b>0.2857</b></td>
+                    <td>6</td>
+                </tr>
+
+                <tr>
+                    <td><code>performance</code></td>
+                    <td>0.5556</td>
+                    <td>0.8333</td>
+                    <td><b>0.6667</b></td>
+                    <td>6</td>
+                </tr>
+
+                <tr>
+                    <td><code>ui</code></td>
+                    <td>0.6667</td>
+                    <td>0.6667</td>
+                    <td><b>0.6667</b></td>
+                    <td>6</td>
+                </tr>
+
+                <tr class="table-summary-row">
+                    <td><b>📊 Macro Average</b></td>
+                    <td>0.6198</td>
+                    <td>0.5030</td>
+                    <td><b>0.4813</b></td>
+                    <td>50</td>
+                </tr>
+                <tr class="table-summary-row">
+                    <td><b>⚖️ Weighted Average</b></td>
+                    <td>0.6072</td>
+                    <td>0.5000</td>
+                    <td><b>0.4740</b></td>
+                    <td>50</td>
+                </tr>
+</tbody>
+            </table>
+            
+                <h4 style="margin-top:20px;">Confusion Matrix</h4>
+                <table class="report-table cm-table">
+                    <thead><tr><th>True \ Pred</th><th>Pred: authentication</th><th>Pred: backend</th><th>Pred: bug</th><th>Pred: database</th><th>Pred: documentation</th><th>Pred: feature-request</th><th>Pred: performance</th><th>Pred: ui</th></tr></thead>
+                    <tbody><tr><td><b>True: authentication</b></td><td class='cm-match'>1</td><td >1</td><td >4</td><td >0</td><td >0</td><td >0</td><td >0</td><td >0</td></tr><tr><td><b>True: backend</b></td><td >0</td><td class='cm-match'>1</td><td >5</td><td >0</td><td >0</td><td >0</td><td >1</td><td >0</td></tr><tr><td><b>True: bug</b></td><td >1</td><td >0</td><td class='cm-match'>5</td><td >0</td><td >1</td><td >0</td><td >0</td><td >0</td></tr><tr><td><b>True: database</b></td><td >0</td><td >0</td><td >1</td><td class='cm-match'>3</td><td >0</td><td >0</td><td >2</td><td >0</td></tr><tr><td><b>True: documentation</b></td><td >0</td><td >0</td><td >1</td><td >0</td><td class='cm-match'>5</td><td >0</td><td >0</td><td >0</td></tr><tr><td><b>True: feature-request</b></td><td >0</td><td >1</td><td >0</td><td >0</td><td >2</td><td class='cm-match'>1</td><td >0</td><td >2</td></tr><tr><td><b>True: performance</b></td><td >0</td><td >0</td><td >1</td><td >0</td><td >0</td><td >0</td><td class='cm-match'>5</td><td >0</td></tr><tr><td><b>True: ui</b></td><td >0</td><td >0</td><td >1</td><td >0</td><td >0</td><td >0</td><td >1</td><td class='cm-match'>4</td></tr></tbody>
+                </table>
+
+
+            </div>
+            <div>
+                <h3 class="subsection-title">⚡ Priority Performance</h3>
+                
+            <table class="report-table" style="margin-top:10px;">
+                <thead>
+                    <tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1 Score</th><th>Support</th></tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td><code>high</code></td>
+                    <td>0.4857</td>
+                    <td>0.9444</td>
+                    <td><b>0.6415</b></td>
+                    <td>18</td>
+                </tr>
+
+                <tr>
+                    <td><code>low</code></td>
+                    <td>1.0000</td>
+                    <td>0.1667</td>
+                    <td><b>0.2857</b></td>
+                    <td>12</td>
+                </tr>
+
+                <tr>
+                    <td><code>medium</code></td>
+                    <td>0.5385</td>
+                    <td>0.3500</td>
+                    <td><b>0.4242</b></td>
+                    <td>20</td>
+                </tr>
+
+                <tr class="table-summary-row">
+                    <td><b>📊 Macro Average</b></td>
+                    <td>0.6747</td>
+                    <td>0.4870</td>
+                    <td><b>0.4505</b></td>
+                    <td>50</td>
+                </tr>
+                <tr class="table-summary-row">
+                    <td><b>⚖️ Weighted Average</b></td>
+                    <td>0.6303</td>
+                    <td>0.5200</td>
+                    <td><b>0.4692</b></td>
+                    <td>50</td>
+                </tr>
+</tbody>
+            </table>
+            
+                <h4 style="margin-top:20px;">Confusion Matrix</h4>
+                <table class="report-table cm-table">
+                    <thead><tr><th>True \ Pred</th><th>Pred: high</th><th>Pred: low</th><th>Pred: medium</th></tr></thead>
+                    <tbody><tr><td><b>True: high</b></td><td class='cm-match'>17</td><td >0</td><td >1</td></tr><tr><td><b>True: low</b></td><td >5</td><td class='cm-match'>2</td><td >5</td></tr><tr><td><b>True: medium</b></td><td >13</td><td >0</td><td class='cm-match'>7</td></tr></tbody>
+                </table>
+
+
+            </div>
+        </div>
+    </section>
+
+    
+    <section class="section">
+        <h2 class="section-title">🧩 Slices & Metadata Breakdowns</h2>
+        <div class="grid-2">
+            <div>
+                <h3 class="subsection-title">Difficulty Breakdown</h3>
+                
+            <table class="report-table">
+                <thead><tr><th>Difficulty Level</th><th>Total</th><th>Passed</th><th>Failed</th><th>Accuracy</th></tr></thead>
+                <tbody></tbody>
+            </table>
+
+            </div>
+            <div>
+                <h3 class="subsection-title">Tag Breakdown</h3>
+                
+            <table class="report-table">
+                <thead><tr><th>Tag Name</th><th>Total</th><th>Passed</th><th>Failed</th><th>Accuracy</th></tr></thead>
+                <tbody></tbody>
+            </table>
+
+            </div>
+        </div>
+    </section>
+
+    
+    <section class="section">
+        <h2 class="section-title">⏱️ Inference Latency Analysis</h2>
+        
+        <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom: 20px;">
+            <div class="kpi-card"><span class="kpi-label">Average Latency</span><span class="kpi-value">200481.84 ms</span></div>
+            <div class="kpi-card"><span class="kpi-label">Min Latency</span><span class="kpi-value">6435.36 ms</span></div>
+            <div class="kpi-card"><span class="kpi-label">Max Latency</span><span class="kpi-value">406831.15 ms</span></div>
+        </div>
+
+        <h3 class="subsection-title">Per-Case Latency Distribution</h3>
+        <div class="latency-container">
+            
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH001</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 1.581825777106792%;"></div>
+                    </div>
+                    <span class="latency-value">6435.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH002</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 3.046401437058101%;"></div>
+                    </div>
+                    <span class="latency-value">12393.7 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH003</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 6.719168382263746%;"></div>
+                    </div>
+                    <span class="latency-value">27335.7 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH004</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 4.7512487674554915%;"></div>
+                    </div>
+                    <span class="latency-value">19329.6 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH005</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 8.39878903078095%;"></div>
+                    </div>
+                    <span class="latency-value">34168.9 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH006</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 10.308050403711713%;"></div>
+                    </div>
+                    <span class="latency-value">41936.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH007</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 12.290428105124201%;"></div>
+                    </div>
+                    <span class="latency-value">50001.3 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH008</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 14.134959921333456%;"></div>
+                    </div>
+                    <span class="latency-value">57505.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH009</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 15.96700006870172%;"></div>
+                    </div>
+                    <span class="latency-value">64958.7 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH010</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 17.762314906319244%;"></div>
+                    </div>
+                    <span class="latency-value">72262.6 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH011</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 19.947708035631%;"></div>
+                    </div>
+                    <span class="latency-value">81153.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH012</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 21.83063661668975%;"></div>
+                    </div>
+                    <span class="latency-value">88813.8 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH013</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 23.99989774627631%;"></div>
+                    </div>
+                    <span class="latency-value">97639.1 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH014</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 25.844429562485566%;"></div>
+                    </div>
+                    <span class="latency-value">105143.2 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH015</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 27.95447202113211%;"></div>
+                    </div>
+                    <span class="latency-value">113727.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH016</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 30.024151297165915%;"></div>
+                    </div>
+                    <span class="latency-value">122147.6 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH017</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 32.15137533101878%;"></div>
+                    </div>
+                    <span class="latency-value">130801.8 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH018</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 34.117380146530074%;"></div>
+                    </div>
+                    <span class="latency-value">138800.1 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH019</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 36.06444835898136%;"></div>
+                    </div>
+                    <span class="latency-value">146721.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH020</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 38.0934449095159%;"></div>
+                    </div>
+                    <span class="latency-value">154976.0 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH021</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 40.22587011835254%;"></div>
+                    </div>
+                    <span class="latency-value">163651.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH022</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 42.193025288255335%;"></div>
+                    </div>
+                    <span class="latency-value">171654.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH023</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 44.09408915713558%;"></div>
+                    </div>
+                    <span class="latency-value">179388.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH024</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 46.068741294760734%;"></div>
+                    </div>
+                    <span class="latency-value">187422.0 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH025</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 47.986168217453354%;"></div>
+                    </div>
+                    <span class="latency-value">195222.7 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH026</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 49.847780829958566%;"></div>
+                    </div>
+                    <span class="latency-value">202796.3 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH027</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 51.75543465636788%;"></div>
+                    </div>
+                    <span class="latency-value">210557.2 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH028</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 53.699029683444834%;"></div>
+                    </div>
+                    <span class="latency-value">218464.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH029</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 55.62808059314042%;"></div>
+                    </div>
+                    <span class="latency-value">226312.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH030</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 57.76020838129037%;"></div>
+                    </div>
+                    <span class="latency-value">234986.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH031</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 59.847305202662085%;"></div>
+                    </div>
+                    <span class="latency-value">243477.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH032</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 61.83106185453104%;"></div>
+                    </div>
+                    <span class="latency-value">251548.0 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH033</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 63.721551311889456%;"></div>
+                    </div>
+                    <span class="latency-value">259239.1 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH034</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 65.86938094587889%;"></div>
+                    </div>
+                    <span class="latency-value">267977.2 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH035</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 67.91964430452289%;"></div>
+                    </div>
+                    <span class="latency-value">276318.3 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH036</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 70.4603740396968%;"></div>
+                    </div>
+                    <span class="latency-value">286654.8 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH037</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 72.68187551518609%;"></div>
+                    </div>
+                    <span class="latency-value">295692.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH038</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 74.67431144345755%;"></div>
+                    </div>
+                    <span class="latency-value">303798.4 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH039</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 76.35342573940072%;"></div>
+                    </div>
+                    <span class="latency-value">310629.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH040</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 78.50307185179895%;"></div>
+                    </div>
+                    <span class="latency-value">319375.0 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH041</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 80.28498309433778%;"></div>
+                    </div>
+                    <span class="latency-value">326624.3 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH042</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 82.38742043228498%;"></div>
+                    </div>
+                    <span class="latency-value">335177.7 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH043</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 84.40873320540967%;"></div>
+                    </div>
+                    <span class="latency-value">343401.0 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH044</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 86.32093437289647%;"></div>
+                    </div>
+                    <span class="latency-value">351180.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH045</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 88.25582554334888%;"></div>
+                    </div>
+                    <span class="latency-value">359052.2 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH046</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 90.28339889902726%;"></div>
+                    </div>
+                    <span class="latency-value">367301.0 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH047</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 92.79140006855422%;"></div>
+                    </div>
+                    <span class="latency-value">377504.3 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH048</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 95.31190519703323%;"></div>
+                    </div>
+                    <span class="latency-value">387758.5 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH049</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-danger" style="width: 97.79095823906306%;"></div>
+                    </div>
+                    <span class="latency-value">397844.1 ms</span>
+                </div>
+
+                <div class="latency-row">
+                    <span class="latency-label"><code>GH050</code></span>
+                    <div class="latency-bar-track">
+                        <div class="latency-bar-fill bar-success" style="width: 100.0%;"></div>
+                    </div>
+                    <span class="latency-value">406831.2 ms</span>
+                </div>
+
+        </div>
+    </section>
+
+    
+    <section class="section">
+        <h2 class="section-title">📋 Case Explorer & Detailed Predictions</h2>
+        <table class="report-table">
+            <thead><tr><th>Case ID</th><th>Exp Cat</th><th>Pred Cat</th><th>Cat</th><th>Exp Pri</th><th>Pred Pri</th><th>Pri</th><th>Sum</th><th>Latency</th><th>Status</th><th>Error</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><code>GH001</code></td>
+                    <td>bug</td>
+                    <td>authentication</td>
+                    <td>❌</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>6435.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH002</code></td>
+                    <td>feature-request</td>
+                    <td>ui</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>medium</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>12393.7 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH003</code></td>
+                    <td>documentation</td>
+                    <td>documentation</td>
+                    <td>✅</td>
+                    <td>medium</td>
+                    <td>medium</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>27335.7 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH004</code></td>
+                    <td>performance</td>
+                    <td>performance</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>medium</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>19329.6 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH005</code></td>
+                    <td>backend</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>34168.9 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH006</code></td>
+                    <td>authentication</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>41936.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH007</code></td>
+                    <td>authentication</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>50001.3 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH008</code></td>
+                    <td>authentication</td>
+                    <td>authentication</td>
+                    <td>✅</td>
+                    <td>medium</td>
+                    <td>medium</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>57505.4 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH009</code></td>
+                    <td>authentication</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>low</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>64958.7 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH010</code></td>
+                    <td>authentication</td>
+                    <td>backend</td>
+                    <td>❌</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>72262.6 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH011</code></td>
+                    <td>authentication</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>81153.5 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH012</code></td>
+                    <td>ui</td>
+                    <td>ui</td>
+                    <td>✅</td>
+                    <td>medium</td>
+                    <td>medium</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>88813.8 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH013</code></td>
+                    <td>ui</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>97639.1 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH014</code></td>
+                    <td>ui</td>
+                    <td>ui</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>105143.2 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH015</code></td>
+                    <td>ui</td>
+                    <td>ui</td>
+                    <td>✅</td>
+                    <td>low</td>
+                    <td>low</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>113727.5 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH016</code></td>
+                    <td>ui</td>
+                    <td>ui</td>
+                    <td>✅</td>
+                    <td>low</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>122147.6 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH017</code></td>
+                    <td>ui</td>
+                    <td>performance</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>130801.8 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH018</code></td>
+                    <td>database</td>
+                    <td>database</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>138800.1 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH019</code></td>
+                    <td>database</td>
+                    <td>performance</td>
+                    <td>❌</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>146721.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH020</code></td>
+                    <td>database</td>
+                    <td>database</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>154976.0 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH021</code></td>
+                    <td>database</td>
+                    <td>performance</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>163651.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH022</code></td>
+                    <td>database</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>171654.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH023</code></td>
+                    <td>database</td>
+                    <td>database</td>
+                    <td>✅</td>
+                    <td>low</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>179388.5 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH024</code></td>
+                    <td>backend</td>
+                    <td>backend</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>187422.0 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH025</code></td>
+                    <td>backend</td>
+                    <td>performance</td>
+                    <td>❌</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>195222.7 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH026</code></td>
+                    <td>backend</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>202796.3 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH027</code></td>
+                    <td>backend</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>210557.2 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH028</code></td>
+                    <td>backend</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>low</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>218464.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH029</code></td>
+                    <td>backend</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>226312.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH030</code></td>
+                    <td>performance</td>
+                    <td>performance</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>234986.5 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH031</code></td>
+                    <td>performance</td>
+                    <td>performance</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>243477.5 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH032</code></td>
+                    <td>performance</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>251548.0 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH033</code></td>
+                    <td>performance</td>
+                    <td>performance</td>
+                    <td>✅</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>259239.1 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH034</code></td>
+                    <td>performance</td>
+                    <td>performance</td>
+                    <td>✅</td>
+                    <td>low</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>267977.2 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH035</code></td>
+                    <td>documentation</td>
+                    <td>documentation</td>
+                    <td>✅</td>
+                    <td>low</td>
+                    <td>medium</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>276318.3 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH036</code></td>
+                    <td>documentation</td>
+                    <td>documentation</td>
+                    <td>✅</td>
+                    <td>medium</td>
+                    <td>medium</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>286654.8 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH037</code></td>
+                    <td>documentation</td>
+                    <td>documentation</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>295692.5 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH038</code></td>
+                    <td>documentation</td>
+                    <td>bug</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>medium</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>303798.4 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH039</code></td>
+                    <td>documentation</td>
+                    <td>documentation</td>
+                    <td>✅</td>
+                    <td>low</td>
+                    <td>low</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>310629.5 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH040</code></td>
+                    <td>feature-request</td>
+                    <td>documentation</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>medium</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>319375.0 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH041</code></td>
+                    <td>feature-request</td>
+                    <td>backend</td>
+                    <td>❌</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>326624.3 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH042</code></td>
+                    <td>feature-request</td>
+                    <td>documentation</td>
+                    <td>❌</td>
+                    <td>low</td>
+                    <td>medium</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>335177.7 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH043</code></td>
+                    <td>feature-request</td>
+                    <td>ui</td>
+                    <td>❌</td>
+                    <td>low</td>
+                    <td>medium</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>343401.0 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH044</code></td>
+                    <td>feature-request</td>
+                    <td>feature-request</td>
+                    <td>✅</td>
+                    <td>low</td>
+                    <td>medium</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>351180.5 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH045</code></td>
+                    <td>bug</td>
+                    <td>bug</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>359052.2 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH046</code></td>
+                    <td>bug</td>
+                    <td>bug</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>367301.0 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH047</code></td>
+                    <td>bug</td>
+                    <td>bug</td>
+                    <td>✅</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>377504.3 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH048</code></td>
+                    <td>bug</td>
+                    <td>documentation</td>
+                    <td>❌</td>
+                    <td>low</td>
+                    <td>medium</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>387758.5 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH049</code></td>
+                    <td>bug</td>
+                    <td>bug</td>
+                    <td>✅</td>
+                    <td>medium</td>
+                    <td>high</td>
+                    <td>❌</td>
+                    <td>✅</td>
+                    <td>397844.1 ms</td>
+                    <td><span class="badge badge-danger">FAIL</span></td>
+                    <td>—</td>
+                </tr>
+
+                <tr>
+                    <td><code>GH050</code></td>
+                    <td>bug</td>
+                    <td>bug</td>
+                    <td>✅</td>
+                    <td>high</td>
+                    <td>high</td>
+                    <td>✅</td>
+                    <td>✅</td>
+                    <td>406831.2 ms</td>
+                    <td><span class="badge badge-success">PASS</span></td>
+                    <td>—</td>
+                </tr>
+</tbody>
+        </table>
+    </section>
+
+
+    <!-- Footer -->
+    <footer class="report-footer">
+        <p>Generated by <b>PromptOps Platform</b> • Standalone Technical Audit & CI/CD Report • All assets self-contained</p>
+    </footer>
+
+</div>
+
+</body>
+</html>

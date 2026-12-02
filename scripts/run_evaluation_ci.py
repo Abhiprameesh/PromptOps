@@ -94,6 +94,17 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help="Optional Ollama server URL override.",
     )
+    parser.add_argument(
+        "--expected-model-digest",
+        type=str,
+        default=None,
+        help="Optional expected model digest (rejected with exit code 2 before inference if mismatched).",
+    )
+    parser.add_argument(
+        "--require-digest",
+        action="store_true",
+        help="Require non-empty model_digest before and after evaluation (exits with code 2 if missing).",
+    )
     return parser.parse_args()
 
 
@@ -109,6 +120,8 @@ async def execute_ci_evaluation(
     timeout: float = 120.0,
     ollama_host: Optional[str] = None,
     client: Optional[OllamaClient] = None,
+    expected_model_digest: Optional[str] = None,
+    require_digest: bool = False,
 ) -> Dict[str, Any]:
     """
     Execute a full CI evaluation run with provenance tracking, health checks,
@@ -134,10 +147,19 @@ async def execute_ci_evaluation(
         }
     )
 
-    # 4. Verify Ollama availability and model installation
+    # 4. Verify Ollama availability, model installation, and pre-inference model digest
     ollama_client = client if client is not None else OllamaClient(timeout=timeout, host=ollama_host)
     health = await ollama_client.check_health(model=model)
-    model_digest = health.get("model_digest")
+    model_digest = (health.get("model_digest") or "").strip() or None
+    if (require_digest or expected_model_digest) and not model_digest:
+        raise ProvenanceValidationError(
+            f"Strict CI evaluation requires a non-empty model_digest for '{model}', got None."
+        )
+    if expected_model_digest and model_digest != expected_model_digest.strip():
+        raise ProvenanceValidationError(
+            f"Pre-inference model digest mismatch for '{model}': "
+            f"expected baseline digest '{expected_model_digest.strip()}', live Ollama digest '{model_digest}'."
+        )
 
     # 6 & 7. Optional isolated warm-up inference (never included in EvaluationResult)
     warmup_info: Dict[str, Any] = {
@@ -185,6 +207,15 @@ async def execute_ci_evaluation(
         raise RuntimeError(
             f"Incomplete evaluation: expected {expected_count} cases, "
             f"recorded total={eval_result.total_cases}, case_results={len(eval_result.case_results)}."
+        )
+
+    # 9b. Verify post-inference model digest did not change mid-run
+    post_health = await ollama_client.check_health(model=model)
+    post_model_digest = (post_health.get("model_digest") or "").strip() or None
+    if model_digest and post_model_digest != model_digest:
+        raise ProvenanceValidationError(
+            f"Post-inference model digest verification failed for '{model}': "
+            f"pre='{model_digest}' vs post='{post_model_digest}'. Rejecting potentially mixed run."
         )
 
     # 10. Persist to explicitly supplied database (never defaults to data/evaluation.db)
@@ -241,10 +272,12 @@ async def execute_ci_evaluation(
     return {
         "run_id": run_id,
         "artifact_path": str(saved_path),
+        "prompt_path": Path(prompt_path).as_posix(),
         "prompt_sha256": prompt_sha,
         "dataset_sha256": dataset_sha,
         "model": effective_cfg.model,
         "model_digest": model_digest,
+        "post_model_digest": post_model_digest,
         "total_cases": verified_artifact.summary.total_cases,
         "accuracy": verified_artifact.summary.accuracy,
         "category_accuracy": verified_artifact.summary.category_accuracy,
@@ -282,6 +315,8 @@ def main() -> int:
                 max_tokens=args.max_tokens,
                 timeout=args.timeout,
                 ollama_host=args.ollama_host,
+                expected_model_digest=args.expected_model_digest,
+                require_digest=args.require_digest,
             )
         )
     except (ProvenanceValidationError,) as exc:

@@ -1,0 +1,363 @@
+name: Prompt Regression Gate (Self-Hosted Ollama)
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "prompt/**"
+      - "datasets/**"
+      - "app/evaluation/**"
+      - "app/llm/**"
+      - "app/core/**"
+      - "app/services/**"
+      - "scripts/run_evaluation_ci.py"
+      - "scripts/check_regression.py"
+      - "scripts/ci_workflow_checks.py"
+      - "baselines/v2/gemma3_4b_prompt_v1_strict.json"
+  workflow_dispatch:
+    inputs:
+      prompt_path:
+        description: "Prompt YAML path inside prompt/ to evaluate against V2"
+        required: false
+        default: "prompt/v1.yaml"
+        type: string
+      timeout_sec:
+        description: "Per-request Ollama HTTP timeout in seconds"
+        required: false
+        default: "300"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promptops-ollama-self-hosted
+  cancel-in-progress: false
+
+jobs:
+  prompt-regression:
+    name: Evaluate Prompt & Run Strict Regression Gate
+    # Never run self-hosted Ollama evaluations on pull_request / fork PR code.
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: self-hosted
+    timeout-minutes: 45
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      PYTHONPATH: "."
+      BASELINE_PATH: "baselines/v2/gemma3_4b_prompt_v1_strict.json"
+      DATASET_PATH: "datasets/v2/github_issues.json"
+      MODEL_NAME: "gemma3:4b"
+      TEMPERATURE: "0.0"
+      MAX_TOKENS: "150"
+      OLLAMA_HOST: "${{ vars.OLLAMA_HOST || 'http://localhost:11434' }}"
+      EVENT_NAME: "${{ github.event_name }}"
+      DISPATCH_PROMPT_PATH: "${{ inputs.prompt_path }}"
+      INPUT_TIMEOUT_SEC: "${{ inputs.timeout_sec || '300' }}"
+      EVAL_DB_PATH: "tmp/ci_eval_${{ github.run_id }}.db"
+      CANDIDATE_JSON: "reports/ci/candidate_run.json"
+      REGRESSION_JSON: "reports/ci/regression_result.json"
+      REGRESSION_MD: "reports/ci/regression_summary.md"
+      REGRESSION_HTML: "reports/ci/regression_report.html"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Validate prompt path, dataset hash, and strict baseline pre-flight
+        id: preflight
+        shell: bash
+        run: |
+          set +e
+          mkdir -p tmp reports/ci
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            SELECTED_PROMPT="$DISPATCH_PROMPT_PATH"
+          else
+            SELECTED_PROMPT="prompt/v1.yaml"
+          fi
+
+          python scripts/ci_workflow_checks.py preflight \
+            --baseline "$BASELINE_PATH" \
+            --prompt "$SELECTED_PROMPT" \
+            --dataset "$DATASET_PATH" \
+            --model "$MODEL_NAME" \
+            --temperature "$TEMPERATURE" \
+            --max-tokens "$MAX_TOKENS" \
+            --timeout "$INPUT_TIMEOUT_SEC"
+          PRE_EXIT=$?
+          if [ "$PRE_EXIT" -ne 0 ]; then
+            echo "preflight_exit=$PRE_EXIT" >> "$GITHUB_OUTPUT"
+            echo "::error::Pre-flight validation or strict baseline compatibility check failed (exit $PRE_EXIT)."
+            exit 2
+          fi
+
+          VALIDATED_PROMPT=$(grep -E '^validated_prompt_path=' "$GITHUB_OUTPUT" | tail -n 1 | cut -d '=' -f 2-)
+          if [ -z "$VALIDATED_PROMPT" ]; then
+            echo "preflight_exit=2" >> "$GITHUB_OUTPUT"
+            echo "::error::Pre-flight did not produce validated_prompt_path."
+            exit 2
+          fi
+
+          python scripts/validate_prompts.py \
+            --prompt "$VALIDATED_PROMPT" \
+            --dataset "$DATASET_PATH"
+          VAL_EXIT=$?
+          if [ "$VAL_EXIT" -ne 0 ]; then
+            echo "preflight_exit=2" >> "$GITHUB_OUTPUT"
+            echo "::error::Prompt or dataset schema validation failed (exit $VAL_EXIT)."
+            exit 2
+          fi
+
+          python scripts/manage_baseline.py verify --baseline "$BASELINE_PATH"
+          BASE_EXIT=$?
+          if [ "$BASE_EXIT" -ne 0 ]; then
+            echo "preflight_exit=2" >> "$GITHUB_OUTPUT"
+            echo "::error::Baseline artifact integrity verification failed (exit $BASE_EXIT)."
+            exit 2
+          fi
+
+          echo "preflight_exit=0" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: Verify live Ollama availability and exact model digest before inference
+        id: ollama_health
+        if: steps.preflight.outcome == 'success'
+        shell: bash
+        env:
+          BASELINE_DIGEST: "${{ steps.preflight.outputs.baseline_digest }}"
+        run: |
+          set +e
+          python scripts/ci_workflow_checks.py check-ollama-digest \
+            --model "$MODEL_NAME" \
+            --expected-digest "$BASELINE_DIGEST" \
+            --ollama-host "$OLLAMA_HOST"
+          HEALTH_EXIT=$?
+          echo "health_exit=$HEALTH_EXIT" >> "$GITHUB_OUTPUT"
+          if [ "$HEALTH_EXIT" -ne 0 ]; then
+            echo "::error::Ollama availability or pre-inference model digest verification failed (exit 2)."
+            exit 2
+          fi
+          exit 0
+
+      - name: Run isolated CI evaluation against V2 dataset
+        id: run_eval
+        if: steps.ollama_health.outcome == 'success'
+        shell: bash
+        env:
+          VALIDATED_PROMPT: "${{ steps.preflight.outputs.validated_prompt_path }}"
+          BASELINE_DIGEST: "${{ steps.preflight.outputs.baseline_digest }}"
+        run: |
+          set +e
+          python scripts/run_evaluation_ci.py \
+            --prompt "$VALIDATED_PROMPT" \
+            --dataset "$DATASET_PATH" \
+            --model "$MODEL_NAME" \
+            --temperature "$TEMPERATURE" \
+            --max-tokens "$MAX_TOKENS" \
+            --timeout "$INPUT_TIMEOUT_SEC" \
+            --warmup \
+            --ollama-host "$OLLAMA_HOST" \
+            --expected-model-digest "$BASELINE_DIGEST" \
+            --require-digest \
+            --db-path "$EVAL_DB_PATH" \
+            --json-out "$CANDIDATE_JSON"
+          RAW_EVAL_EXIT=$?
+          echo "eval_exit=$RAW_EVAL_EXIT" >> "$GITHUB_OUTPUT"
+          if [ "$RAW_EVAL_EXIT" -ne 0 ]; then
+            echo "::error::Evaluation execution or pre/post model digest check failed (raw exit $RAW_EVAL_EXIT)."
+            exit 2
+          fi
+          exit 0
+
+      - name: Verify post-evaluation artifact prompt and digest parity
+        id: post_verify
+        if: steps.run_eval.outcome == 'success'
+        shell: bash
+        env:
+          VALIDATED_PROMPT: "${{ steps.preflight.outputs.validated_prompt_path }}"
+          PROMPT_SHA256: "${{ steps.preflight.outputs.prompt_sha256 }}"
+          DATASET_SHA256: "${{ steps.preflight.outputs.dataset_sha256 }}"
+          LIVE_DIGEST: "${{ steps.ollama_health.outputs.live_digest }}"
+        run: |
+          set +e
+          python scripts/ci_workflow_checks.py post-verify \
+            --baseline "$BASELINE_PATH" \
+            --candidate "$CANDIDATE_JSON" \
+            --expected-prompt-path "$VALIDATED_PROMPT" \
+            --expected-prompt-sha "$PROMPT_SHA256" \
+            --expected-dataset-sha "$DATASET_SHA256" \
+            --expected-digest "$LIVE_DIGEST"
+          POST_EXIT=$?
+          echo "post_exit=$POST_EXIT" >> "$GITHUB_OUTPUT"
+          if [ "$POST_EXIT" -ne 0 ]; then
+            echo "::error::Post-evaluation candidate provenance or digest verification failed (exit 2)."
+            exit 2
+          fi
+          exit 0
+
+      - name: Run mandatory strict regression gate against approved baseline
+        id: regression_gate
+        if: steps.post_verify.outcome == 'success'
+        shell: bash
+        run: |
+          set +e
+          python scripts/check_regression.py \
+            --baseline-file "$BASELINE_PATH" \
+            --candidate-file "$CANDIDATE_JSON" \
+            --ignore-latency \
+            --strict \
+            --json-out "$REGRESSION_JSON" \
+            --markdown-out "$REGRESSION_MD" \
+            --html-out "$REGRESSION_HTML"
+          GATE_EXIT=$?
+          echo "gate_exit=$GATE_EXIT" >> "$GITHUB_OUTPUT"
+
+          if [ "$GATE_EXIT" -eq 0 ]; then
+            echo "gate_outcome=PASSED" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [ "$GATE_EXIT" -eq 1 ]; then
+            echo "gate_outcome=REGRESSION_DETECTED" >> "$GITHUB_OUTPUT"
+            echo "::error::Prompt regression gate FAILED with exit code 1 (accuracy/parse regression detected)."
+            exit 1
+          else
+            echo "gate_outcome=COMPATIBILITY_OR_CONFIG_ERROR" >> "$GITHUB_OUTPUT"
+            echo "::error::Regression gate failed with exit code 2 (compatibility, missing digest, or config error)."
+            exit 2
+          fi
+
+      - name: Publish evaluation and regression summary
+        if: always()
+        shell: bash
+        env:
+          PREFLIGHT_OUTCOME: "${{ steps.preflight.outcome }}"
+          HEALTH_OUTCOME: "${{ steps.ollama_health.outcome }}"
+          EVAL_EXIT: "${{ steps.run_eval.outputs.eval_exit }}"
+          POST_OUTCOME: "${{ steps.post_verify.outcome }}"
+          GATE_EXIT: "${{ steps.regression_gate.outputs.gate_exit }}"
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          from scripts.ci_workflow_checks import resolve_workflow_exit_code
+
+          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
+          eval_exit_raw = os.environ.get("EVAL_EXIT", "").strip()
+          gate_exit_raw = os.environ.get("GATE_EXIT", "").strip()
+
+          resolution = resolve_workflow_exit_code(
+              preflight_ok=(os.environ.get("PREFLIGHT_OUTCOME") == "success"),
+              health_ok=(os.environ.get("HEALTH_OUTCOME") == "success"),
+              eval_exit=int(eval_exit_raw) if eval_exit_raw.lstrip("-").isdigit() else None,
+              post_verify_ok=(os.environ.get("POST_OUTCOME") == "success"),
+              gate_exit=int(gate_exit_raw) if gate_exit_raw.lstrip("-").isdigit() else None,
+          )
+
+          lines = [
+              "## PromptOps CI Regression Report",
+              "",
+              f"- **Final Gate Status:** `{resolution['status']}` (`exit={resolution['exit_code']}`)",
+              f"- **Outcome Detail:** {resolution['reason']}",
+          ]
+
+          cand_file = Path(os.environ["CANDIDATE_JSON"])
+          if cand_file.is_file():
+              cand = json.loads(cand_file.read_text(encoding="utf-8"))
+              prov = cand["provenance"]
+              summ = cand["summary"]
+              lines.extend([
+                  "",
+                  "### Provenance & Execution",
+                  f"- **Model:** `{prov['inference_config']['model']}`",
+                  f"- **Model Digest:** `{prov['inference_config'].get('model_digest')}`",
+                  f"- **Prompt:** `{prov['prompt']['path']}` (`{prov['prompt']['version']}`, `sha256={prov['prompt']['sha256']}`)",
+                  f"- **Dataset:** `{prov['dataset']['path']}` (`{prov['dataset']['version']}`, `sha256={prov['dataset']['sha256']}`)",
+                  f"- **Cases:** `{prov['completed_cases']}/{prov['expected_cases']}` (failed cases: `{summ['failed_cases']}`)",
+                  f"- **Wall-Clock Duration:** `{prov['duration_sec']}s` (reported separately from queued `avg_latency_ms={summ['avg_latency_ms']:.2f}ms`; `--ignore-latency` enabled)",
+                  "",
+                  "### Candidate Summary Metrics",
+                  f"- **Composite Accuracy:** `{summ['composite_accuracy']:.2f}%`",
+                  f"- **Category Accuracy:** `{summ['category_accuracy']:.2f}%`",
+                  f"- **Priority Accuracy:** `{summ['priority_accuracy']:.2f}%`",
+              ])
+
+          reg_file = Path(os.environ["REGRESSION_JSON"])
+          if reg_file.is_file():
+              reg = json.loads(reg_file.read_text(encoding="utf-8"))
+              lines.extend([
+                  "",
+                  "### Regression Comparison",
+                  f"- **Status:** `{reg.get('status')}` (severity=`{reg.get('max_severity')}`, gate_passed=`{reg.get('gate_passed')}`)",
+                  f"- **Comparison Confidence:** `{reg.get('comparison_confidence')}` (digest_verified=`{reg.get('model_digest_verified')}`)",
+                  f"- **Baseline ID:** `{reg.get('baseline_id')}`",
+                  f"- **Summary:** {reg.get('summary')}",
+              ])
+              metrics = reg.get("metrics") or {}
+              if metrics:
+                  lines.extend([
+                      "",
+                      "| Metric | Baseline | Candidate | Delta |",
+                      "|---|---:|---:|---:|",
+                      f"| Composite Accuracy | {metrics['baseline_composite_accuracy']:.2f}% | {metrics['candidate_composite_accuracy']:.2f}% | {metrics['composite_delta']:+.2f} pp |",
+                      f"| Category Accuracy | {metrics['baseline_category_accuracy']:.2f}% | {metrics['candidate_category_accuracy']:.2f}% | {metrics['category_delta']:+.2f} pp |",
+                      f"| Priority Accuracy | {metrics['baseline_priority_accuracy']:.2f}% | {metrics['candidate_priority_accuracy']:.2f}% | {metrics['priority_delta']:+.2f} pp |",
+                  ])
+
+          with open(summary_path, "a", encoding="utf-8") as f:
+              f.write("\n".join(lines) + "\n")
+          PY
+
+      - name: Upload CI evaluation and regression artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prompt-regression-reports-${{ github.run_id }}
+          retention-days: 30
+          if-no-files-found: warn
+          path: |
+            reports/ci/candidate_run.json
+            reports/ci/regression_result.json
+            reports/ci/regression_summary.md
+            reports/ci/regression_report.html
+            tmp/ci_eval_${{ github.run_id }}.db
+
+      - name: Enforce final regression gate exit code
+        if: always()
+        shell: bash
+        env:
+          PREFLIGHT_OUTCOME: "${{ steps.preflight.outcome }}"
+          HEALTH_OUTCOME: "${{ steps.ollama_health.outcome }}"
+          EVAL_EXIT: "${{ steps.run_eval.outputs.eval_exit }}"
+          POST_OUTCOME: "${{ steps.post_verify.outcome }}"
+          GATE_EXIT: "${{ steps.regression_gate.outputs.gate_exit }}"
+        run: |
+          python - <<'PY'
+          import os
+          from scripts.ci_workflow_checks import resolve_workflow_exit_code
+
+          eval_exit_raw = os.environ.get("EVAL_EXIT", "").strip()
+          gate_exit_raw = os.environ.get("GATE_EXIT", "").strip()
+          resolution = resolve_workflow_exit_code(
+              preflight_ok=(os.environ.get("PREFLIGHT_OUTCOME") == "success"),
+              health_ok=(os.environ.get("HEALTH_OUTCOME") == "success"),
+              eval_exit=int(eval_exit_raw) if eval_exit_raw.lstrip("-").isdigit() else None,
+              post_verify_ok=(os.environ.get("POST_OUTCOME") == "success"),
+              gate_exit=int(gate_exit_raw) if gate_exit_raw.lstrip("-").isdigit() else None,
+          )
+          print(f"{resolution['status']} -> exit {resolution['exit_code']}: {resolution['reason']}")
+          raise SystemExit(resolution["exit_code"])
+          PY

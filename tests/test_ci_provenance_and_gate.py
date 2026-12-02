@@ -205,6 +205,70 @@ class TestCIProvenanceAndGate(unittest.TestCase):
             load_and_validate_artifact(inc_path, expected_artifact_type="baseline")
         self.assertIn("incomplete", str(ctx_inc.exception))
 
+    def test_strict_baseline_artifact_verification_and_compatibility(self):
+        """Verify committed strict Phase 7.2.2 baseline passes strict checks without --allow-missing-digest."""
+        strict_path = Path("baselines/v2/gemma3_4b_prompt_v1_strict.json")
+        strict_base = load_and_validate_artifact(strict_path, expected_artifact_type="baseline")
+
+        self.assertEqual(strict_base.provenance.provenance_status, "strict_reproducible")
+        self.assertEqual(strict_base.provenance.run_id, 1)
+        self.assertEqual(strict_base.summary.total_cases, 50)
+        self.assertEqual(len(strict_base.case_results), 50)
+        self.assertTrue(strict_base.provenance.warmup.executed)
+        self.assertTrue(strict_base.provenance.warmup.excluded_from_metrics)
+        self.assertEqual(strict_base.provenance.inference_config.model, "gemma3:4b")
+        self.assertIsNotNone(strict_base.provenance.inference_config.model_digest)
+
+        # Same digest, dataset, config, different prompt hash -> allowed in strict mode
+        cand_diff_prompt = strict_base.model_copy(
+            update={
+                "artifact_type": "evaluation",
+                "approval": None,
+                "provenance": strict_base.provenance.model_copy(
+                    update={
+                        "prompt": strict_base.provenance.prompt.model_copy(
+                            update={"version": "v2", "sha256": "f" * 64}
+                        )
+                    }
+                ),
+            }
+        ).with_integrity_digest()
+        compat = verify_baseline_compatibility(strict_base, cand_diff_prompt, allow_missing_digest=False)
+        self.assertTrue(compat["compatible"])
+        self.assertTrue(compat["prompt_changed"])
+        self.assertTrue(compat["model_digest_verified"])
+        self.assertEqual(compat["comparison_confidence"], "strict")
+
+        # Different model digest -> rejected
+        cand_bad_digest = cand_diff_prompt.model_copy(
+            update={
+                "provenance": cand_diff_prompt.provenance.model_copy(
+                    update={
+                        "inference_config": cand_diff_prompt.provenance.inference_config.model_copy(
+                            update={"model_digest": "a" * 64}
+                        )
+                    }
+                )
+            }
+        ).with_integrity_digest()
+        with self.assertRaises(CompatibilityError):
+            verify_baseline_compatibility(strict_base, cand_bad_digest, allow_missing_digest=False)
+
+        # Different dataset hash -> rejected
+        cand_bad_ds = cand_diff_prompt.model_copy(
+            update={
+                "provenance": cand_diff_prompt.provenance.model_copy(
+                    update={
+                        "dataset": cand_diff_prompt.provenance.dataset.model_copy(
+                            update={"sha256": "b" * 64}
+                        )
+                    }
+                )
+            }
+        ).with_integrity_digest()
+        with self.assertRaises(CompatibilityError):
+            verify_baseline_compatibility(strict_base, cand_bad_ds, allow_missing_digest=False)
+
     def test_missing_historical_evidence_not_backfilled_from_current_env(self):
         """Verify DB export without historical manifest records environment/warmup/digest as unknown_unverifiable."""
         artifact = export_baseline_from_db(
