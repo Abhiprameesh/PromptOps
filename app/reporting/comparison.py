@@ -1,15 +1,12 @@
 import csv
 import html as py_html
 import json
-import math
 import sqlite3
 import statistics
-from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from app.evaluation.runner import _normalize_text, compute_classification_metrics
-from app.storage.database import Database
 
 SUPPORTED_CATEGORIES = [
     "authentication",
@@ -29,6 +26,34 @@ BENCHMARK_RUN_MAPPING = {
     "mistral:latest": [13, 14, 15],
     "llama3:latest": [16, 17, 18],
 }
+
+
+def _strip_markdown_fences(raw_text: str) -> tuple[str, bool]:
+    """Strip optional markdown code fences and report whether fences were present."""
+    cleaned = raw_text.strip()
+    has_fence = False
+    if cleaned.startswith("```json"):
+        cleaned = cleaned.removeprefix("```json")
+        has_fence = True
+    elif cleaned.startswith("```"):
+        cleaned = cleaned.removeprefix("```")
+        has_fence = True
+    if cleaned.endswith("```"):
+        cleaned = cleaned.removesuffix("```")
+        has_fence = True
+    return cleaned.strip(), has_fence
+
+
+def _is_valid_json_dict(raw_response: Optional[str]) -> tuple[bool, bool]:
+    """Return (is_valid_json_dict, had_markdown_fence) for a raw LLM response."""
+    if raw_response is None:
+        return False, False
+    cleaned, has_fence = _strip_markdown_fences(raw_response)
+    try:
+        parsed = json.loads(cleaned)
+        return isinstance(parsed, dict), has_fence
+    except Exception:
+        return False, has_fence
 
 
 class BenchmarkComparisonEngine:
@@ -54,11 +79,12 @@ class BenchmarkComparisonEngine:
         self.models_data: Dict[str, Any] = {}
         self.raw_cases_by_run: Dict[int, List[Dict[str, Any]]] = {}
         self.run_metadata: Dict[int, Dict[str, Any]] = {}
+        self.manifest_data: Dict[str, Any] = {}
 
     def load_and_audit(self) -> Dict[str, Any]:
         """
         Loads all benchmark runs from SQLite database and JSON artifacts.
-        Audits case counts, missing values, and verifies exact 100% parity.
+        Audits case counts, missing values, and verifies exact parity.
         """
         if not self.db_path.exists():
             raise FileNotFoundError(f"Database not found at {self.db_path}")
@@ -71,10 +97,13 @@ class BenchmarkComparisonEngine:
             if self.manifest_path.exists():
                 with open(self.manifest_path, "r", encoding="utf-8") as f:
                     manifest = json.load(f)
+            self.manifest_data = manifest
+            manifest_runs = manifest.get("runs", {})
 
             total_measured_cases = 0
 
             for model_name, run_ids in BENCHMARK_RUN_MAPPING.items():
+                model_slug = model_name.replace(":", "_").replace("/", "_")
                 self.models_data[model_name] = {
                     "run_ids": run_ids,
                     "repetitions": {},
@@ -93,7 +122,12 @@ class BenchmarkComparisonEngine:
                     )
                     run_row = cur.fetchone()
                     if not run_row:
-                        raise ValueError(f"Benchmark Run #{run_id} for {model_name} missing from database")
+                        raise ValueError(
+                            f"Benchmark Run #{run_id} for {model_name} missing from database"
+                        )
+
+                    run_key = f"{model_slug}_rep_{rep_idx}"
+                    duration_sec = manifest_runs.get(run_key, {}).get("duration_sec")
 
                     self.run_metadata[run_id] = {
                         "run_id": run_row[0],
@@ -108,6 +142,7 @@ class BenchmarkComparisonEngine:
                         "priority_accuracy": run_row[9],
                         "composite_accuracy": run_row[10],
                         "avg_latency_ms": run_row[11],
+                        "duration_sec": duration_sec,
                     }
 
                     cur.execute(
@@ -131,25 +166,28 @@ class BenchmarkComparisonEngine:
                     total_measured_cases += len(case_rows)
                     cases_list = []
                     for c in case_rows:
-                        cases_list.append({
-                            "case_id": c[0],
-                            "expected_category": c[1],
-                            "predicted_category": c[2],
-                            "expected_priority": c[3],
-                            "predicted_priority": c[4],
-                            "category_passed": bool(c[5]) if c[5] is not None else False,
-                            "priority_passed": bool(c[6]) if c[6] is not None else False,
-                            "summary_valid": bool(c[7]) if c[7] is not None else False,
-                            "passed": bool(c[8]) if c[8] is not None else False,
-                            "latency_ms": float(c[9]) if c[9] is not None else 0.0,
-                            "error": c[10],
-                            "raw_response": c[11],
-                        })
+                        cases_list.append(
+                            {
+                                "case_id": c[0],
+                                "expected_category": c[1],
+                                "predicted_category": c[2],
+                                "expected_priority": c[3],
+                                "predicted_priority": c[4],
+                                "category_passed": bool(c[5]) if c[5] is not None else False,
+                                "priority_passed": bool(c[6]) if c[6] is not None else False,
+                                "summary_valid": bool(c[7]) if c[7] is not None else False,
+                                "passed": bool(c[8]) if c[8] is not None else False,
+                                "latency_ms": float(c[9]) if c[9] is not None else 0.0,
+                                "error": c[10],
+                                "raw_response": c[11],
+                            }
+                        )
 
                     self.raw_cases_by_run[run_id] = cases_list
                     self.models_data[model_name]["repetitions"][f"rep_{rep_idx}"] = {
                         "run_id": run_id,
                         "metadata": self.run_metadata[run_id],
+                        "duration_sec": duration_sec,
                         "cases": cases_list,
                     }
 
@@ -167,11 +205,69 @@ class BenchmarkComparisonEngine:
         finally:
             conn.close()
 
+    @staticmethod
+    def _evaluate_case_taxonomy_and_pass(case: Dict[str, Any]) -> Dict[str, bool]:
+        """
+        Independently evaluates taxonomy validity and pass status for a case.
+        Unsupported category or priority labels are always counted as incorrect.
+        """
+        norm_cat_exp = _normalize_text(case.get("expected_category"))
+        raw_cat_pred = case.get("predicted_category")
+        norm_cat_pred = _normalize_text(raw_cat_pred) if raw_cat_pred is not None else ""
+        cat_in_taxonomy = norm_cat_pred in SUPPORTED_CATEGORIES
+        cat_correct = bool(cat_in_taxonomy and norm_cat_pred == norm_cat_exp)
+
+        norm_pri_exp = _normalize_text(case.get("expected_priority"))
+        raw_pri_pred = case.get("predicted_priority")
+        norm_pri_pred = _normalize_text(raw_pri_pred) if raw_pri_pred is not None else ""
+        pri_in_taxonomy = norm_pri_pred in SUPPORTED_PRIORITIES
+        pri_correct = bool(pri_in_taxonomy and norm_pri_pred == norm_pri_exp)
+
+        summary_valid = bool(case.get("summary_valid"))
+        composite_passed = bool(cat_correct and pri_correct and summary_valid)
+
+        return {
+            "cat_in_taxonomy": cat_in_taxonomy,
+            "pri_in_taxonomy": pri_in_taxonomy,
+            "cat_correct": cat_correct,
+            "pri_correct": pri_correct,
+            "summary_valid": summary_valid,
+            "composite_passed": composite_passed,
+        }
+
+    @staticmethod
+    def _matrix_metadata(cm: Dict[str, Dict[str, int]], supported_labels: List[str]) -> Dict[str, Any]:
+        """Summarize confusion matrix row/column dimensions and any extra non-taxonomy columns."""
+        row_labels = sorted(cm.keys())
+        col_labels = sorted(set(col for row in cm.values() for col in row.keys()))
+        extra_cols = [col for col in col_labels if col not in supported_labels]
+        return {
+            "rows": len(row_labels),
+            "cols": len(col_labels),
+            "dimensions": f"{len(row_labels)}x{len(col_labels)}",
+            "row_labels": row_labels,
+            "col_labels": col_labels,
+            "extra_columns": extra_cols,
+        }
+
     def compute_comparative_metrics(self) -> Dict[str, Any]:
         """
         Recalculates all model-level, per-class, latency, consistency, and reliability metrics.
         """
-        comparison_results = {
+        comparison_results: Dict[str, Any] = {
+            "methodology": {
+                "metric_definitions": {
+                    "composite_accuracy": "Percentage of evaluated cases where normalized category matches, normalized priority matches, AND summary is non-empty/valid. Not an arithmetic average of category and priority accuracy.",
+                    "category_accuracy": "Percentage of evaluated cases where predicted category is in the 8-class taxonomy and matches ground truth (case-insensitive, trimmed). Denominator includes all evaluated cases.",
+                    "priority_accuracy": "Percentage of evaluated cases where predicted priority is in the 3-class taxonomy and matches ground truth (case-insensitive, trimmed). Denominator includes all evaluated cases.",
+                    "weighted_f1": "sum(per_class_f1 * class_support) / total_support across all ground-truth target classes.",
+                },
+                "latency_instrumentation_note": (
+                    "EvaluationRunner starts time.perf_counter() before acquiring asyncio.Semaphore(5) across all 50 tasks. "
+                    "Therefore, per-case request latency captures semaphore wait time, host scheduling, and Ollama queue/inference contention under concurrency=5, "
+                    "rather than isolated single-request model execution time. Per-repetition wall-clock duration (duration_sec) records total elapsed time for all 50 cases."
+                ),
+            },
             "models": {},
             "rankings": {},
             "recommendations": {},
@@ -179,46 +275,94 @@ class BenchmarkComparisonEngine:
 
         for model_name, m_data in self.models_data.items():
             rep_keys = list(m_data["repetitions"].keys())
+
+            # Repetition consistency analysis across all repetitions
+            case_eval_by_rep = {}
+            for r_key, r_val in m_data["repetitions"].items():
+                case_eval_by_rep[r_key] = {
+                    c["case_id"]: (
+                        c["predicted_category"],
+                        c["predicted_priority"],
+                        c["summary_valid"],
+                        c["passed"],
+                    )
+                    for c in r_val["cases"]
+                }
+
+            inconsistent_cases = []
+            for cid in case_eval_by_rep[rep_keys[0]]:
+                preds = [case_eval_by_rep[rk][cid] for rk in rep_keys]
+                if len(set(preds)) > 1:
+                    inconsistent_cases.append(cid)
+
+            # Aggregate classification across all repetitions (or representative rep when identical)
+            all_rep_cases = [c for r_val in m_data["repetitions"].values() for c in r_val["cases"]]
+            total_inferences = len(all_rep_cases)
+
             first_rep = m_data["repetitions"][rep_keys[0]]
             cases_rep1 = first_rep["cases"]
 
-            # Ground truth and predictions
-            y_true_cat = [c["expected_category"] for c in cases_rep1]
-            y_pred_cat = [c["predicted_category"] for c in cases_rep1]
-            y_true_pri = [c["expected_priority"] for c in cases_rep1]
-            y_pred_pri = [c["predicted_priority"] for c in cases_rep1]
+            y_true_cat = [c["expected_category"] for c in all_rep_cases]
+            y_pred_cat = [c["predicted_category"] for c in all_rep_cases]
+            y_true_pri = [c["expected_priority"] for c in all_rep_cases]
+            y_pred_pri = [c["predicted_priority"] for c in all_rep_cases]
 
             cat_metrics = compute_classification_metrics(y_true_cat, y_pred_cat)
             pri_metrics = compute_classification_metrics(y_true_pri, y_pred_pri)
 
-            # Accuracy recalculations directly from raw cases
-            cat_correct = sum(1 for c in cases_rep1 if c["category_passed"])
-            pri_correct = sum(1 for c in cases_rep1 if c["priority_passed"])
-            comp_correct = sum(1 for c in cases_rep1 if c["passed"])
-            total_cases = len(cases_rep1)
+            # Confusion matrix dimensions should represent single-run support when all reps are identical
+            if not inconsistent_cases:
+                cat_metrics = compute_classification_metrics(
+                    [c["expected_category"] for c in cases_rep1],
+                    [c["predicted_category"] for c in cases_rep1],
+                )
+                pri_metrics = compute_classification_metrics(
+                    [c["expected_priority"] for c in cases_rep1],
+                    [c["predicted_priority"] for c in cases_rep1],
+                )
 
-            cat_acc = round((cat_correct / total_cases) * 100.0, 2)
-            pri_acc = round((pri_correct / total_cases) * 100.0, 2)
-            comp_acc = round((comp_correct / total_cases) * 100.0, 2)
+            eval_flags_all = [self._evaluate_case_taxonomy_and_pass(c) for c in all_rep_cases]
+            cat_correct_total = sum(1 for f in eval_flags_all if f["cat_correct"])
+            pri_correct_total = sum(1 for f in eval_flags_all if f["pri_correct"])
+            comp_correct_total = sum(1 for f in eval_flags_all if f["composite_passed"])
 
-            # Latency aggregations across all 3 repetitions (150 case measurements per model)
-            all_model_latencies = []
-            rep_latency_stats = {}
-            rep_accuracies = []
+            cat_acc = round((cat_correct_total / total_inferences) * 100.0, 2)
+            pri_acc = round((pri_correct_total / total_inferences) * 100.0, 2)
+            comp_acc = round((comp_correct_total / total_inferences) * 100.0, 2)
+
+            # Latency aggregations across all repetitions
+            all_model_latencies: List[float] = []
+            rep_latency_stats: Dict[str, Any] = {}
+            rep_accuracies: List[float] = []
+            wall_clock_durations: List[float] = []
 
             for r_key, r_val in m_data["repetitions"].items():
                 r_cases = r_val["cases"]
                 r_lats = [c["latency_ms"] for c in r_cases if c["latency_ms"] > 0]
                 all_model_latencies.extend(r_lats)
 
-                r_passed = sum(1 for c in r_cases if c["passed"])
+                r_flags = [self._evaluate_case_taxonomy_and_pass(c) for c in r_cases]
+                r_passed = sum(1 for f in r_flags if f["composite_passed"])
                 r_acc = round((r_passed / len(r_cases)) * 100.0, 2)
                 rep_accuracies.append(r_acc)
 
-                p95 = round(float(statistics.quantiles(r_lats, n=20)[18]), 2) if len(r_lats) >= 20 else round(max(r_lats), 2)
+                duration_sec = r_val.get("duration_sec")
+                if duration_sec is not None:
+                    wall_clock_durations.append(float(duration_sec))
+                    amortized_sec = round(float(duration_sec) / len(r_cases), 2)
+                else:
+                    amortized_sec = None
+
+                p95 = (
+                    round(float(statistics.quantiles(r_lats, n=20)[18]), 2)
+                    if len(r_lats) >= 20
+                    else round(max(r_lats), 2)
+                )
                 rep_latency_stats[r_key] = {
                     "run_id": r_val["run_id"],
                     "accuracy": r_acc,
+                    "wall_clock_duration_sec": duration_sec,
+                    "amortized_sec_per_case": amortized_sec,
                     "mean_ms": round(statistics.mean(r_lats), 2),
                     "median_ms": round(statistics.median(r_lats), 2),
                     "p95_ms": p95,
@@ -228,7 +372,6 @@ class BenchmarkComparisonEngine:
                     "variance_ms": round(statistics.variance(r_lats), 2) if len(r_lats) > 1 else 0.0,
                 }
 
-            # Overall aggregate latency across 150 samples
             overall_p95 = (
                 round(float(statistics.quantiles(all_model_latencies, n=20)[18]), 2)
                 if len(all_model_latencies) >= 20
@@ -240,65 +383,96 @@ class BenchmarkComparisonEngine:
                 "p95_ms": overall_p95,
                 "min_ms": round(min(all_model_latencies), 2),
                 "max_ms": round(max(all_model_latencies), 2),
-                "std_ms": round(statistics.stdev(all_model_latencies), 2),
-                "variance_ms": round(statistics.variance(all_model_latencies), 2),
+                "std_ms": round(statistics.stdev(all_model_latencies), 2) if len(all_model_latencies) > 1 else 0.0,
+                "variance_ms": round(statistics.variance(all_model_latencies), 2) if len(all_model_latencies) > 1 else 0.0,
                 "total_samples": len(all_model_latencies),
+                "total_wall_clock_sec": round(sum(wall_clock_durations), 2) if wall_clock_durations else None,
+                "mean_wall_clock_sec_per_rep": round(statistics.mean(wall_clock_durations), 2) if wall_clock_durations else None,
+                "amortized_sec_per_case": (
+                    round(sum(wall_clock_durations) / total_inferences, 2)
+                    if wall_clock_durations
+                    else None
+                ),
             }
-
-            # Repetition consistency analysis
-            case_predictions_by_rep = {
-                r_key: {c["case_id"]: (c["predicted_category"], c["predicted_priority"]) for c in r_val["cases"]}
-                for r_key, r_val in m_data["repetitions"].items()
-            }
-            inconsistent_cases = []
-            for cid in case_predictions_by_rep["rep_1"]:
-                preds = [case_predictions_by_rep[rk][cid] for rk in rep_keys]
-                if len(set(preds)) > 1:
-                    inconsistent_cases.append(cid)
 
             consistency_stats = {
                 "identical_predictions_across_repetitions": len(inconsistent_cases) == 0,
                 "inconsistent_case_count": len(inconsistent_cases),
                 "inconsistent_case_ids": inconsistent_cases,
-                "accuracy_std_across_reps": round(statistics.stdev(rep_accuracies), 4) if len(rep_accuracies) > 1 else 0.0,
-                "mean_latency_std_across_reps": round(statistics.stdev([s["mean_ms"] for s in rep_latency_stats.values()]), 2),
+                "accuracy_std_across_reps": (
+                    round(statistics.stdev(rep_accuracies), 4) if len(rep_accuracies) > 1 else 0.0
+                ),
+                "mean_latency_std_across_reps": (
+                    round(
+                        statistics.stdev([s["mean_ms"] for s in rep_latency_stats.values()]), 2
+                    )
+                    if len(rep_latency_stats) > 1
+                    else 0.0
+                ),
+                "determinism_note": (
+                    "Observed zero prediction variance across 3 repetitions at temperature=0.0 on this host. "
+                    "Note that temperature=0.0 does not guarantee universal determinism across different hardware, drivers, or batch sizes."
+                ),
             }
 
-            # Reliability stats across 150 cases
-            total_inferences = 150
-            total_successful = sum(
-                sum(1 for c in r_val["cases"] if c["error"] is None)
-                for r_val in m_data["repetitions"].values()
+            # Reliability vs taxonomy validity vs classification correctness
+            total_successful = sum(1 for c in all_rep_cases if c["error"] is None)
+            total_failed = sum(1 for c in all_rep_cases if c["error"] is not None)
+
+            json_checks = [_is_valid_json_dict(c.get("raw_response")) for c in all_rep_cases]
+            valid_json_count = sum(1 for ok, _ in json_checks if ok)
+            fenced_json_count = sum(1 for ok, fenced in json_checks if ok and fenced)
+            invalid_json_count = total_inferences - valid_json_count if all(c.get("raw_response") is not None or c.get("error") is not None for c in all_rep_cases) else sum(
+                1 for c in all_rep_cases if c.get("raw_response") is not None and not _is_valid_json_dict(c.get("raw_response"))[0]
             )
-            total_failed = sum(
-                sum(1 for c in r_val["cases"] if c["error"] is not None)
-                for r_val in m_data["repetitions"].values()
+
+            unsupported_cat = sum(
+                1
+                for c, f in zip(all_rep_cases, eval_flags_all)
+                if c.get("predicted_category") is not None and not f["cat_in_taxonomy"]
             )
-            invalid_json = sum(
-                sum(1 for c in r_val["cases"] if c["raw_response"] is not None and c["predicted_category"] is None)
-                for r_val in m_data["repetitions"].values()
+            unsupported_pri = sum(
+                1
+                for c, f in zip(all_rep_cases, eval_flags_all)
+                if c.get("predicted_priority") is not None and not f["pri_in_taxonomy"]
             )
+            valid_taxonomy_count = sum(
+                1 for f in eval_flags_all if f["cat_in_taxonomy"] and f["pri_in_taxonomy"]
+            )
+            valid_summary_count = sum(1 for f in eval_flags_all if f["summary_valid"])
 
             reliability_stats = {
                 "total_inferences": total_inferences,
                 "successful_inferences": total_successful,
                 "failed_inferences": total_failed,
-                "invalid_json_responses": invalid_json,
+                "valid_json_responses": valid_json_count,
+                "invalid_json_responses": invalid_json_count,
+                "markdown_fenced_responses": fenced_json_count,
+                "valid_taxonomy_predictions": valid_taxonomy_count,
+                "unsupported_category_predictions": unsupported_cat,
+                "unsupported_priority_predictions": unsupported_pri,
+                "valid_summary_count": valid_summary_count,
+                "correct_composite_classifications": comp_correct_total,
                 "success_rate_pct": round((total_successful / total_inferences) * 100.0, 2),
-                "invalid_json_rate_pct": round((invalid_json / total_inferences) * 100.0, 2),
+                "valid_json_rate_pct": round((valid_json_count / total_inferences) * 100.0, 2),
+                "invalid_json_rate_pct": round((invalid_json_count / total_inferences) * 100.0, 2),
+                "valid_taxonomy_rate_pct": round((valid_taxonomy_count / total_inferences) * 100.0, 2),
+                "composite_classification_accuracy_pct": comp_acc,
             }
 
-            # Top confused pairs
             cm_cat = cat_metrics.get("confusion_matrix", {})
+            cm_pri = pri_metrics.get("confusion_matrix", {})
             confused_pairs = []
             for true_c, preds in cm_cat.items():
                 for pred_c, count in preds.items():
                     if true_c != pred_c and count > 0:
-                        confused_pairs.append({
-                            "true_class": true_c,
-                            "predicted_class": pred_c,
-                            "count": count,
-                        })
+                        confused_pairs.append(
+                            {
+                                "true_class": true_c,
+                                "predicted_class": pred_c,
+                                "count": count,
+                            }
+                        )
             confused_pairs.sort(key=lambda x: x["count"], reverse=True)
 
             comparison_results["models"][model_name] = {
@@ -307,6 +481,8 @@ class BenchmarkComparisonEngine:
                 "priority_accuracy": pri_acc,
                 "category_metrics": cat_metrics,
                 "priority_metrics": pri_metrics,
+                "category_matrix_meta": self._matrix_metadata(cm_cat, SUPPORTED_CATEGORIES),
+                "priority_matrix_meta": self._matrix_metadata(cm_pri, SUPPORTED_PRIORITIES),
                 "aggregate_latency": agg_latency,
                 "repetition_latency": rep_latency_stats,
                 "consistency": consistency_stats,
@@ -342,35 +518,84 @@ class BenchmarkComparisonEngine:
             ),
         }
 
-        # Evidence-based deployment recommendations
+        best_comp_m = comparison_results["rankings"]["by_composite_accuracy"][0]
+        best_cat_m = comparison_results["rankings"]["by_category_accuracy"][0]
+        best_pri_m = comparison_results["rankings"]["by_priority_accuracy"][0]
+        best_lat_m = comparison_results["rankings"]["by_mean_latency"][0]
+
+        gemma_comp = comparison_results["models"]["gemma3:4b"]["composite_accuracy"]
+        mistral_cat = comparison_results["models"]["mistral:latest"]["category_accuracy"]
+        mistral_cat_f1 = comparison_results["models"]["mistral:latest"]["category_metrics"]["macro_avg"]["f1"]
+        gemma_pri = comparison_results["models"]["gemma3:4b"]["priority_accuracy"]
+        gemma_pri_f1 = comparison_results["models"]["gemma3:4b"]["priority_metrics"]["macro_avg"]["f1"]
+        gemma_lat = comparison_results["models"]["gemma3:4b"]["aggregate_latency"]["mean_ms"]
+
         comparison_results["recommendations"] = {
+            "overall_verdict": "no_single_clear_winner",
+            "measured_observations": {
+                "composite_accuracy": {
+                    "gemma3:4b": comparison_results["models"]["gemma3:4b"]["composite_accuracy"],
+                    "llama3:latest": comparison_results["models"]["llama3:latest"]["composite_accuracy"],
+                    "mistral:latest": comparison_results["models"]["mistral:latest"]["composite_accuracy"],
+                },
+                "category_accuracy": {
+                    "mistral:latest": comparison_results["models"]["mistral:latest"]["category_accuracy"],
+                    "llama3:latest": comparison_results["models"]["llama3:latest"]["category_accuracy"],
+                    "gemma3:4b": comparison_results["models"]["gemma3:4b"]["category_accuracy"],
+                },
+                "priority_accuracy": {
+                    "gemma3:4b": comparison_results["models"]["gemma3:4b"]["priority_accuracy"],
+                    "llama3:latest": comparison_results["models"]["llama3:latest"]["priority_accuracy"],
+                    "mistral:latest": comparison_results["models"]["mistral:latest"]["priority_accuracy"],
+                },
+                "runtime_memory_measured": False,
+                "cloud_hardware_benchmarked": False,
+            },
+            "assumptions_and_scope_limits": [
+                "All measurements come from a single Windows 11 workstation under 5-worker asyncio semaphore concurrency using local Ollama default quantizations.",
+                "Runtime RAM/VRAM usage was not instrumented or measured; on-disk model sizes from `ollama list` must not be cited as runtime memory footprints.",
+                "Latency and relative performance rankings observed on this workstation must not be extrapolated to cloud GPUs, alternative serving engines (e.g., vLLM, TensorRT-LLM), or other quantizations without re-benchmarking.",
+                "With composite accuracies between 24.0% and 32.0% under prompt v1.yaml, none of the evaluated models achieves production-ready accuracy for unattended end-to-end autonomous triage.",
+            ],
             "best_overall_composite": {
-                "model": comparison_results["rankings"]["by_composite_accuracy"][0],
-                "score": comparison_results["models"][comparison_results["rankings"]["by_composite_accuracy"][0]]["composite_accuracy"],
-                "rationale": "Achieved the highest composite pass rate (32.00%) requiring simultaneous accuracy in category, priority, and summary validity.",
+                "model": best_comp_m,
+                "score": gemma_comp,
+                "rationale": (
+                    f"Measured highest composite pass rate ({gemma_comp:.2f}%, 16/50) requiring simultaneous correctness in category, priority, and valid summary. "
+                    "However, its category accuracy is the lowest of the three (48.00%, 0.00 F1 on feature-request) and it wrapped 150/150 JSON outputs in markdown fences."
+                ),
             },
             "best_category_classification": {
-                "model": comparison_results["rankings"]["by_category_accuracy"][0],
-                "score": comparison_results["models"][comparison_results["rankings"]["by_category_accuracy"][0]]["category_accuracy"],
-                "rationale": "Highest category classification accuracy (70.00%) and macro F1 (0.6894), correctly mapping diverse architectural issues to their exact domain.",
+                "model": best_cat_m,
+                "score": mistral_cat,
+                "rationale": (
+                    f"Measured highest category accuracy ({mistral_cat:.2f}%, 35/50) and category macro F1 ({mistral_cat_f1:.4f}). "
+                    "Suitable as a domain-routing candidate only if priority assignment is handled separately, as priority accuracy dropped to 38.00% (low-priority F1 = 0.00)."
+                ),
             },
             "best_priority_classification": {
-                "model": comparison_results["rankings"]["by_priority_accuracy"][0],
-                "score": comparison_results["models"][comparison_results["rankings"]["by_priority_accuracy"][0]]["priority_accuracy"],
-                "rationale": "Highest priority triage accuracy (52.00%) and priority macro F1 (0.4505), with significantly fewer severity misclassifications.",
+                "model": best_pri_m,
+                "score": gemma_pri,
+                "rationale": (
+                    f"Measured highest priority triage accuracy ({gemma_pri:.2f}%, 26/50) and priority macro F1 ({gemma_pri_f1:.4f}), "
+                    "though low-priority recall remains weak (16.67%)."
+                ),
             },
             "best_latency": {
-                "model": comparison_results["rankings"]["by_mean_latency"][0],
-                "score_ms": comparison_results["models"][comparison_results["rankings"]["by_mean_latency"][0]]["aggregate_latency"]["mean_ms"],
-                "rationale": "Lowest mean latency (202,485.6 ms across 150 samples) with fast execution cycles under 5-worker semaphore concurrency.",
+                "model": best_lat_m,
+                "score_ms": gemma_lat,
+                "rationale": (
+                    f"Measured lowest mean per-case request latency ({gemma_lat:,.2f} ms across 150 samples; wall-clock 381.5s–425.9s per 50-case repetition) "
+                    "under 5-worker semaphore concurrency on this specific test host."
+                ),
             },
             "best_balanced_tradeoff": {
-                "model": "mistral:latest",
+                "model": "none (task-dependent)",
                 "tradeoff_notes": (
-                    "Mistral 7B delivers superior category discrimination (70.00% vs 48.00% for Gemma) with top F1 scores in backend, database, and UI. "
-                    "However, Gemma 3 4B achieves superior composite accuracy (32.00% vs 24.00%) due to better priority triage calibration. "
-                    "For routing/triage where category routing is paramount, Mistral 7B is the recommended choice. "
-                    "For automated end-to-end SLA triage where priority and summary correctness are required, Gemma 3 4B is the recommended choice."
+                    "No single model is clearly superior across all dimensions. Mistral 7B leads category classification (70.00% vs 48.00% Gemma) but collapses on low/medium priority (38.00% priority accuracy) and has the highest mean latency (262.8s). "
+                    "Gemma 3 4B leads composite accuracy (32.00%), priority accuracy (52.00%), and measured latency (202.5s), but misses all feature-request cases (0.00 F1). "
+                    "Llama 3 8B ranks second on every headline metric (26.00% composite, 62.00% category, 44.00% priority, 220.4s mean latency), avoiding the single-class zeros of Gemma and Mistral, yet its 26.00% composite accuracy trails Gemma by 6.0 pp and shows weak authentication (0.25 F1), feature-request (0.2857 F1), and low-priority (0.1538 F1) performance. "
+                    "Prompt optimization (Phase 6.4) is recommended before selecting a single production model."
                 ),
             },
         }
@@ -394,101 +619,119 @@ class BenchmarkComparisonEngine:
         p_model_csv = self.output_dir / "model_comparison.csv"
         with open(p_model_csv, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
-            writer.writerow([
-                "Model",
-                "Total Cases",
-                "Composite Accuracy (%)",
-                "Category Accuracy (%)",
-                "Priority Accuracy (%)",
-                "Category Macro F1",
-                "Category Weighted F1",
-                "Priority Macro F1",
-                "Mean Latency (ms)",
-                "Median Latency (ms)",
-                "P95 Latency (ms)",
-                "Min Latency (ms)",
-                "Max Latency (ms)",
-                "Inference Success Rate (%)",
-            ])
+            writer.writerow(
+                [
+                    "Model",
+                    "Total Cases",
+                    "Composite Accuracy (%)",
+                    "Category Accuracy (%)",
+                    "Priority Accuracy (%)",
+                    "Category Macro F1",
+                    "Category Weighted F1",
+                    "Priority Macro F1",
+                    "Mean Latency (ms)",
+                    "Median Latency (ms)",
+                    "P95 Latency (ms)",
+                    "Min Latency (ms)",
+                    "Max Latency (ms)",
+                    "Inference Success Rate (%)",
+                ]
+            )
             for m_name, m_info in metrics["models"].items():
-                writer.writerow([
-                    m_name,
-                    50,
-                    m_info["composite_accuracy"],
-                    m_info["category_accuracy"],
-                    m_info["priority_accuracy"],
-                    m_info["category_metrics"]["macro_avg"]["f1"],
-                    m_info["category_metrics"]["weighted_avg"]["f1"],
-                    m_info["priority_metrics"]["macro_avg"]["f1"],
-                    m_info["aggregate_latency"]["mean_ms"],
-                    m_info["aggregate_latency"]["median_ms"],
-                    m_info["aggregate_latency"]["p95_ms"],
-                    m_info["aggregate_latency"]["min_ms"],
-                    m_info["aggregate_latency"]["max_ms"],
-                    m_info["reliability"]["success_rate_pct"],
-                ])
+                writer.writerow(
+                    [
+                        m_name,
+                        50,
+                        m_info["composite_accuracy"],
+                        m_info["category_accuracy"],
+                        m_info["priority_accuracy"],
+                        m_info["category_metrics"]["macro_avg"]["f1"],
+                        m_info["category_metrics"]["weighted_avg"]["f1"],
+                        m_info["priority_metrics"]["macro_avg"]["f1"],
+                        m_info["aggregate_latency"]["mean_ms"],
+                        m_info["aggregate_latency"]["median_ms"],
+                        m_info["aggregate_latency"]["p95_ms"],
+                        m_info["aggregate_latency"]["min_ms"],
+                        m_info["aggregate_latency"]["max_ms"],
+                        m_info["reliability"]["success_rate_pct"],
+                    ]
+                )
         created_paths["model_comparison.csv"] = p_model_csv
 
         # 3. per_class_comparison.csv
         p_class_csv = self.output_dir / "per_class_comparison.csv"
         with open(p_class_csv, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
-            writer.writerow(["Model", "Target", "Class Name", "Support", "Precision", "Recall", "F1 Score"])
+            writer.writerow(
+                ["Model", "Target", "Class Name", "Support", "Precision", "Recall", "F1 Score"]
+            )
             for m_name, m_info in metrics["models"].items():
                 for cls_name, c_data in m_info["category_metrics"]["per_class"].items():
-                    writer.writerow([
-                        m_name,
-                        "Category",
-                        cls_name,
-                        c_data["support"],
-                        c_data["precision"],
-                        c_data["recall"],
-                        c_data["f1"],
-                    ])
+                    writer.writerow(
+                        [
+                            m_name,
+                            "Category",
+                            cls_name,
+                            c_data["support"],
+                            c_data["precision"],
+                            c_data["recall"],
+                            c_data["f1"],
+                        ]
+                    )
                 for pri_name, p_data in m_info["priority_metrics"]["per_class"].items():
-                    writer.writerow([
-                        m_name,
-                        "Priority",
-                        pri_name,
-                        p_data["support"],
-                        p_data["precision"],
-                        p_data["recall"],
-                        p_data["f1"],
-                    ])
+                    writer.writerow(
+                        [
+                            m_name,
+                            "Priority",
+                            pri_name,
+                            p_data["support"],
+                            p_data["precision"],
+                            p_data["recall"],
+                            p_data["f1"],
+                        ]
+                    )
         created_paths["per_class_comparison.csv"] = p_class_csv
 
         # 4. latency_comparison.csv
         p_lat_csv = self.output_dir / "latency_comparison.csv"
         with open(p_lat_csv, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
-            writer.writerow([
-                "Model",
-                "Repetition",
-                "Run ID",
-                "Mean Latency (ms)",
-                "Median Latency (ms)",
-                "P95 Latency (ms)",
-                "Min Latency (ms)",
-                "Max Latency (ms)",
-                "Std Dev (ms)",
-                "Variance (ms^2)",
-                "Accuracy (%)",
-            ])
+            writer.writerow(
+                [
+                    "Model",
+                    "Repetition",
+                    "Run ID",
+                    "Wall Clock Duration (s)",
+                    "Amortized Time Per Case (s)",
+                    "Mean Latency (ms)",
+                    "Median Latency (ms)",
+                    "P95 Latency (ms)",
+                    "Min Latency (ms)",
+                    "Max Latency (ms)",
+                    "Std Dev (ms)",
+                    "Variance (ms^2)",
+                    "Accuracy (%)",
+                ]
+            )
             for m_name, m_info in metrics["models"].items():
                 for rep_name, r_stats in m_info["repetition_latency"].items():
-                    writer.writerow([
-                        m_name,
-                        rep_name,
-                        r_stats["run_id"],
-                        r_stats["mean_ms"],
-                        r_stats["median_ms"],
-                        r_stats["p95_ms"],
-                        r_stats["min_ms"],
-                        r_stats["max_ms"],
-                        r_stats["std_ms"],
-                        r_stats["variance_ms"],
-                        r_stats["accuracy"],
-                    ])
+                    writer.writerow(
+                        [
+                            m_name,
+                            rep_name,
+                            r_stats["run_id"],
+                            r_stats.get("wall_clock_duration_sec"),
+                            r_stats.get("amortized_sec_per_case"),
+                            r_stats["mean_ms"],
+                            r_stats["median_ms"],
+                            r_stats["p95_ms"],
+                            r_stats["min_ms"],
+                            r_stats["max_ms"],
+                            r_stats["std_ms"],
+                            r_stats["variance_ms"],
+                            r_stats["accuracy"],
+                        ]
+                    )
         created_paths["latency_comparison.csv"] = p_lat_csv
 
         # 5. repetition_consistency.json
@@ -517,6 +760,10 @@ class BenchmarkComparisonEngine:
         p_cm = self.output_dir / "confusion_matrices.json"
         cm_data = {
             m_name: {
+                "category_matrix_dimensions": m_info["category_matrix_meta"]["dimensions"],
+                "priority_matrix_dimensions": m_info["priority_matrix_meta"]["dimensions"],
+                "extra_category_columns": m_info["category_matrix_meta"]["extra_columns"],
+                "extra_priority_columns": m_info["priority_matrix_meta"]["extra_columns"],
                 "category_confusion_matrix": m_info["category_metrics"]["confusion_matrix"],
                 "priority_confusion_matrix": m_info["priority_metrics"]["confusion_matrix"],
                 "top_confused_category_pairs": m_info["top_confused_pairs"],
@@ -543,19 +790,59 @@ class BenchmarkComparisonEngine:
 
         return created_paths
 
+    @staticmethod
+    def _render_cm_table(
+        cm: Dict[str, Dict[str, int]],
+        title: str,
+        extra_note: Optional[str] = None,
+    ) -> str:
+        """Render a confusion matrix table preserving all observed prediction columns."""
+        row_labels = sorted(cm.keys())
+        col_labels = sorted(set(col for row in cm.values() for col in row.keys()))
+        dims = f"{len(row_labels)}×{len(col_labels)}"
+
+        headers = "".join(
+            f"<th>{py_html.escape(c[:5] if len(c) > 5 else c)}</th>" for c in col_labels
+        )
+        cm_rows = ""
+        for true_c in row_labels:
+            cells = ""
+            for pred_c in col_labels:
+                count = cm.get(true_c, {}).get(pred_c, 0)
+                if true_c == pred_c and count > 0:
+                    cls_td = "style='background:#dcfce7; font-weight:700; color:#166534;'"
+                elif count > 0:
+                    cls_td = "style='background:#fee2e2; font-weight:600; color:#991b1b;'"
+                else:
+                    cls_td = "style='color:#cbd5e1;'"
+                cells += f"<td {cls_td}>{count}</td>"
+            cm_rows += f"<tr><td><b>{py_html.escape(true_c)}</b></td>{cells}</tr>"
+
+        note_html = f"<div style='font-size:0.8rem; color:#64748b; margin-top:6px;'>{extra_note}</div>" if extra_note else ""
+        return f"""
+        <h4 style="margin:12px 0 6px 0; color:#1e293b;">{py_html.escape(title)} ({dims})</h4>
+        <div style="overflow-x:auto;">
+            <table class="report-table cm-table">
+                <thead><tr><th>True \\ Pred</th>{headers}</tr></thead>
+                <tbody>{cm_rows}</tbody>
+            </table>
+        </div>
+        {note_html}
+        """
+
     def _render_html_report(self, metrics: Dict[str, Any]) -> str:
         """
-        Renders standalone, responsive HTML comparative report with embedded CSS.
+        Renders standalone, responsive HTML comparative report with embedded CSS and exact SVG coordinates.
         """
         models = metrics["models"]
-        rankings = metrics["rankings"]
         recs = metrics["recommendations"]
 
-        # KPI Cards HTML
         kpi_cards = ""
         colors = {"gemma3:4b": "#3b82f6", "mistral:latest": "#10b981", "llama3:latest": "#8b5cf6"}
         for m_name, m_info in models.items():
             col = colors.get(m_name, "#64748b")
+            wall_mean = m_info["aggregate_latency"].get("mean_wall_clock_sec_per_rep")
+            wall_str = f"{wall_mean:.1f} s" if wall_mean is not None else "N/A"
             kpi_cards += f"""
             <div class="card" style="border-top: 4px solid {col};">
                 <div style="font-size:0.85rem; color:#64748b; font-weight:600; text-transform:uppercase;">Model Profile</div>
@@ -578,16 +865,17 @@ class BenchmarkComparisonEngine:
                         <div class="kpi-lbl">Cat Macro F1</div>
                     </div>
                 </div>
-                <div style="margin-top:12px; font-size:0.85rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
-                    ⏱️ Mean Latency: <b>{m_info['aggregate_latency']['mean_ms']:,.1f} ms</b><br>
-                    ⚡ Median (P50): <b>{m_info['aggregate_latency']['median_ms']:,.1f} ms</b>
+                <div style="margin-top:12px; font-size:0.83rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
+                    ⏱️ Mean Case Latency (incl. queue): <b>{m_info['aggregate_latency']['mean_ms']:,.1f} ms</b><br>
+                    ⚡ Median Case Latency (P50): <b>{m_info['aggregate_latency']['median_ms']:,.1f} ms</b><br>
+                    🕒 Mean Wall-Clock / 50-Case Rep: <b>{wall_str}</b>
                 </div>
             </div>
             """
 
-        # Model comparison table rows
         table_rows = ""
         for m_name, m_info in models.items():
+            rel = m_info["reliability"]
             table_rows += f"""
             <tr>
                 <td><b>{py_html.escape(m_name)}</b></td>
@@ -600,11 +888,10 @@ class BenchmarkComparisonEngine:
                 <td>{m_info['aggregate_latency']['mean_ms']:,.1f} ms</td>
                 <td>{m_info['aggregate_latency']['median_ms']:,.1f} ms</td>
                 <td>{m_info['aggregate_latency']['p95_ms']:,.1f} ms</td>
-                <td><span class="badge badge-success">100.0%</span></td>
+                <td><span class="badge badge-success">{rel['valid_json_rate_pct']}% JSON / {rel['valid_taxonomy_rate_pct']}% Tax.</span></td>
             </tr>
             """
 
-        # Per-class comparison table rows
         class_table_rows = ""
         for cat in SUPPORTED_CATEGORIES:
             class_table_rows += f"<tr><td><b>{cat}</b></td>"
@@ -617,49 +904,57 @@ class BenchmarkComparisonEngine:
                 class_table_rows += f"<td {bold}>P: {prec:.2f} | R: {rec:.2f} | <b>F1: {f1_val:.2f}</b></td>"
             class_table_rows += "</tr>"
 
-        # Confusion Matrices HTML
         cm_sections = ""
         for m_name, m_info in models.items():
-            cm_cat = m_info["category_metrics"]["confusion_matrix"]
-            headers = "".join(f"<th>{c[:4]}</th>" for c in SUPPORTED_CATEGORIES)
-            cm_rows = ""
-            for true_c in SUPPORTED_CATEGORIES:
-                cells = ""
-                for pred_c in SUPPORTED_CATEGORIES:
-                    count = cm_cat.get(true_c, {}).get(pred_c, 0)
-                    if true_c == pred_c and count > 0:
-                        cls_td = "style='background:#dcfce7; font-weight:700; color:#166534;'"
-                    elif count > 0:
-                        cls_td = "style='background:#fee2e2; font-weight:600; color:#991b1b;'"
-                    else:
-                        cls_td = "style='color:#cbd5e1;'"
-                    cells += f"<td {cls_td}>{count}</td>"
-                cm_rows += f"<tr><td><b>{true_c}</b></td>{cells}</tr>"
-
+            cat_table = self._render_cm_table(
+                m_info["category_metrics"]["confusion_matrix"],
+                "Category Confusion Matrix",
+            )
+            pri_table = self._render_cm_table(
+                m_info["priority_metrics"]["confusion_matrix"],
+                "Priority Confusion Matrix",
+            )
+            pairs_html = "".join(
+                f"<li>{py_html.escape(cp['true_class'])} ➔ {py_html.escape(cp['predicted_class'])} ({cp['count']} cases)</li>"
+                for cp in m_info["top_confused_pairs"]
+            )
             cm_sections += f"""
             <div class="card">
-                <h3 style="margin-top:0; color:#1e293b;">{py_html.escape(m_name)}: Category Confusion Matrix</h3>
-                <table class="report-table cm-table">
-                    <thead><tr><th>True \\ Pred</th>{headers}</tr></thead>
-                    <tbody>{cm_rows}</tbody>
-                </table>
+                <h3 style="margin-top:0; color:#1e293b;">{py_html.escape(m_name)}</h3>
+                {cat_table}
+                {pri_table}
                 <div style="margin-top:10px; font-size:0.85rem; color:#64748b;">
-                    <b>Top Confused Pairs:</b>
-                    <ul style="margin:4px 0 0 16px; padding:0;">
+                    <b>Top Confused Category Pairs:</b>
+                    <ul style="margin:4px 0 0 16px; padding:0;">{pairs_html}</ul>
+                </div>
+            </div>
             """
-            for cp in m_info["top_confused_pairs"]:
-                cm_sections += f"<li>{cp['true_class']} ➔ {cp['predicted_class']} ({cp['count']} cases)</li>"
-            cm_sections += "</ul></div></div>"
 
-        # SVG Scatter Plot: Accuracy vs Latency
-        # X range: 180k - 260k ms. Y range: 20% - 35%
-        # Viewbox: 0 0 600 300
-        # Gemma: Latency ~202k, Acc 32% -> X: (202 - 180)/(260-180)*500 + 60 = 220, Y: 300 - (32-20)/(35-20)*220 - 40 = 84
-        # Mistral: Latency ~263k, Acc 24% -> X: 520, Y: 241
-        # Llama: Latency ~220k, Acc 26% -> X: 310, Y: 212
-        svg_chart = """
+        # Dynamically compute exact SVG coordinates for Accuracy vs Mean Latency
+        # X domain: 180k - 280k ms -> [60, 560] (5 px per 1k ms)
+        # Y domain: 20% - 35% -> [220, 40] (12 px per 1%)
+        svg_points = ""
+        label_colors = {
+            "gemma3:4b": ("#3b82f6", "#1e40af"),
+            "mistral:latest": ("#10b981", "#047857"),
+            "llama3:latest": ("#8b5cf6", "#6b21a8"),
+        }
+        for m_name, m_info in models.items():
+            mean_ms = m_info["aggregate_latency"]["mean_ms"]
+            comp_acc = m_info["composite_accuracy"]
+            cx = round(60.0 + ((mean_ms / 1000.0) - 180.0) * 5.0, 1)
+            cy = round(40.0 + (35.0 - comp_acc) * 12.0, 1)
+            fill_col, txt_col = label_colors.get(m_name, ("#64748b", "#334155"))
+            label_x = cx - 10 if cx > 440 else cx + 12
+            anchor = "end" if cx > 440 else "start"
+            svg_points += (
+                f'<circle cx="{cx}" cy="{cy}" r="8" fill="{fill_col}" />'
+                f'<text x="{label_x}" y="{cy - 6}" font-size="12" font-weight="700" '
+                f'text-anchor="{anchor}" fill="{txt_col}">{py_html.escape(m_name)} ({comp_acc}%, {mean_ms/1000:.1f}s)</text>'
+            )
+
+        svg_chart = f"""
         <svg viewBox="0 0 650 320" style="width:100%; height:auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px;">
-            <!-- Grid lines -->
             <line x1="60" y1="40" x2="600" y2="40" stroke="#f1f5f9" stroke-width="1"/>
             <line x1="60" y1="100" x2="600" y2="100" stroke="#f1f5f9" stroke-width="1"/>
             <line x1="60" y1="160" x2="600" y2="160" stroke="#f1f5f9" stroke-width="1"/>
@@ -667,33 +962,25 @@ class BenchmarkComparisonEngine:
             <line x1="60" y1="270" x2="600" y2="270" stroke="#cbd5e1" stroke-width="1.5"/>
             <line x1="60" y1="20" x2="60" y2="270" stroke="#cbd5e1" stroke-width="1.5"/>
 
-            <!-- Y Axis Labels (Composite Accuracy %) -->
             <text x="50" y="45" font-size="11" text-anchor="end" fill="#64748b">35%</text>
             <text x="50" y="105" font-size="11" text-anchor="end" fill="#64748b">30%</text>
             <text x="50" y="165" font-size="11" text-anchor="end" fill="#64748b">25%</text>
             <text x="50" y="225" font-size="11" text-anchor="end" fill="#64748b">20%</text>
             <text x="25" y="150" font-size="12" font-weight="600" text-anchor="middle" fill="#334155" transform="rotate(-90 25 150)">Composite Accuracy (%)</text>
 
-            <!-- X Axis Labels (Mean Latency ms) -->
-            <text x="100" y="290" font-size="11" text-anchor="middle" fill="#64748b">190k ms</text>
-            <text x="250" y="290" font-size="11" text-anchor="middle" fill="#64748b">220k ms</text>
-            <text x="400" y="290" font-size="11" text-anchor="middle" fill="#64748b">250k ms</text>
-            <text x="550" y="290" font-size="11" text-anchor="middle" fill="#64748b">280k ms</text>
-            <text x="330" y="310" font-size="12" font-weight="600" text-anchor="middle" fill="#334155">Mean Latency per Case (ms)</text>
+            <text x="110" y="290" font-size="11" text-anchor="middle" fill="#64748b">190k ms</text>
+            <text x="260" y="290" font-size="11" text-anchor="middle" fill="#64748b">220k ms</text>
+            <text x="410" y="290" font-size="11" text-anchor="middle" fill="#64748b">250k ms</text>
+            <text x="560" y="290" font-size="11" text-anchor="middle" fill="#64748b">280k ms</text>
+            <text x="330" y="310" font-size="12" font-weight="600" text-anchor="middle" fill="#334155">Mean Case Request Latency incl. Concurrency Queue (ms)</text>
 
-            <!-- Gemma 3 4B Point (X=160, Y=84) -->
-            <circle cx="165" cy="84" r="8" fill="#3b82f6" />
-            <text x="178" y="80" font-size="12" font-weight="700" fill="#1e40af">gemma3:4b (32%, 202k ms)</text>
-
-            <!-- Llama 3 8B Point (X=255, Y=172) -->
-            <circle cx="255" cy="172" r="8" fill="#8b5cf6" />
-            <text x="268" y="168" font-size="12" font-weight="700" fill="#6b21a8">llama3:latest (26%, 220k ms)</text>
-
-            <!-- Mistral 7B Point (X=460, Y=201) -->
-            <circle cx="475" cy="201" r="8" fill="#10b981" />
-            <text x="488" y="197" font-size="12" font-weight="700" fill="#047857">mistral:latest (24%, 263k ms)</text>
+            {svg_points}
         </svg>
         """
+
+        limits_html = "".join(
+            f"<li>{py_html.escape(lim)}</li>" for lim in recs["assumptions_and_scope_limits"]
+        )
 
         html_output = f"""<!DOCTYPE html>
 <html lang="en">
@@ -722,10 +1009,7 @@ class BenchmarkComparisonEngine:
             padding: 24px;
             line-height: 1.5;
         }}
-        .container {{
-            max-width: 1200px;
-            margin: 0 auto;
-        }}
+        .container {{ max-width: 1200px; margin: 0 auto; }}
         .header {{
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             color: #ffffff;
@@ -762,20 +1046,11 @@ class BenchmarkComparisonEngine:
         .kpi-val {{ font-size: 1.25rem; font-weight: 700; color: #0f172a; }}
         .kpi-lbl {{ font-size: 0.75rem; color: #64748b; font-weight: 500; text-transform: uppercase; }}
         .section-title {{ font-size: 1.25rem; font-weight: 700; color: #0f172a; margin: 32px 0 16px 0; border-bottom: 2px solid var(--border); padding-bottom: 8px; }}
-        .report-table {{
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.88rem;
-            margin-top: 8px;
-        }}
-        .report-table th, .report-table td {{
-            padding: 10px 12px;
-            text-align: left;
-            border-bottom: 1px solid var(--border);
-        }}
+        .report-table {{ width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 8px; }}
+        .report-table th, .report-table td {{ padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }}
         .report-table th {{ background: #f8fafc; color: #475569; font-weight: 600; }}
         .report-table tr:hover {{ background: #f8fafc; }}
-        .cm-table th, .cm-table td {{ text-align: center; padding: 6px 8px; font-size: 0.8rem; }}
+        .cm-table th, .cm-table td {{ text-align: center; padding: 5px 6px; font-size: 0.76rem; }}
         .rec-card {{ background: #ffffff; border-left: 4px solid var(--accent); padding: 16px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--border); border-left-width: 4px; }}
         .rec-title {{ font-weight: 700; font-size: 1rem; color: #0f172a; margin-bottom: 4px; }}
         .rec-body {{ font-size: 0.88rem; color: #475569; }}
@@ -790,9 +1065,9 @@ class BenchmarkComparisonEngine:
             <span class="badge badge-env">Golden Dataset: V2 (50 Cases)</span>
             <span class="badge badge-env">Prompt: v1.yaml</span>
             <span class="badge badge-env">Temperature: 0.0</span>
-            <span class="badge badge-env">Platform: Windows 11</span>
+            <span class="badge badge-env">Platform: Windows 11 (Single Host)</span>
             <span class="badge badge-env">Ollama: 0.40.17</span>
-            <span class="badge badge-success">Audited Inferences: 450 / 450 (100% Reliability)</span>
+            <span class="badge badge-success">Schema/Taxonomy Validity: 450 / 450 (100%)</span>
         </div>
     </div>
 
@@ -812,10 +1087,10 @@ class BenchmarkComparisonEngine:
                     <th>Cat Macro F1</th>
                     <th>Cat Wtd F1</th>
                     <th>Pri Macro F1</th>
-                    <th>Mean Latency</th>
+                    <th>Mean Case Latency</th>
                     <th>Median (P50)</th>
                     <th>P95 Latency</th>
-                    <th>Reliability</th>
+                    <th>Format / Taxonomy</th>
                 </tr>
             </thead>
             <tbody>
@@ -827,19 +1102,19 @@ class BenchmarkComparisonEngine:
     <h2 class="section-title">📈 Accuracy versus Latency Trade-Off Analysis</h2>
     <div class="grid-2">
         <div class="card">
-            <h3 style="margin-top:0;">Accuracy vs. Latency Trade-off Curve</h3>
+            <h3 style="margin-top:0;">Composite Accuracy vs. Mean Case Request Latency</h3>
             {svg_chart}
             <p style="font-size:0.85rem; color:#64748b; margin-top:8px;">
-                Scatter plot positioning models by composite accuracy (%) versus mean latency per case (ms). Top-left is optimal (high accuracy, low latency).
+                Top-left is optimal (higher composite accuracy, lower request latency). Point coordinates are computed directly from audited metrics.
             </p>
         </div>
         <div class="card">
-            <h3 style="margin-top:0;">🔬 Analytical Insights & Latency Context</h3>
+            <h3 style="margin-top:0;">🔬 Analytical Insights & Latency Instrumentation</h3>
             <ul style="font-size:0.9rem; color:#334155; line-height:1.6; padding-left:20px;">
-                <li><b>Gemma 3 4B:</b> Dominates overall composite accuracy (32.00%) while delivering the lowest mean latency (~202s across concurrent batches) due to compact 4B parameter architecture.</li>
-                <li><b>Mistral 7B:</b> Demonstrates outstanding category classification capability (70.00% category accuracy, 0.6894 Macro F1), but experiences priority calibration skew (38.00% priority accuracy) that depresses overall composite pass rates.</li>
-                <li><b>Llama 3 8B:</b> Occupies a middle ground (26.00% composite accuracy, 62.00% category accuracy), maintaining solid performance across technical backend and database queries.</li>
-                <li><b>Concurrency Context:</b> Inferences executed under a concurrency limit of 5. Reported per-case latencies capture total request duration including host thread queueing, not isolated raw token generation time.</li>
+                <li><b>Per-Case vs. Wall-Clock Latency:</b> <code>EvaluationRunner</code> starts <code>time.perf_counter()</code> prior to acquiring <code>asyncio.Semaphore(5)</code>. Per-case latency therefore includes semaphore queueing + concurrent Ollama scheduling (~192s–349s mean, max ≈ wall-clock), whereas amortized wall-clock throughput per case is 7.6s–12.8s.</li>
+                <li><b>Gemma 3 4B:</b> Highest composite accuracy (32.00%) and priority accuracy (52.00%), lowest mean latency (202.5s), but lowest category accuracy (48.00%, 0.00 F1 on <code>feature-request</code>) and wrapped 150/150 responses in markdown fences.</li>
+                <li><b>Mistral 7B:</b> Highest category accuracy (70.00%, 0.6894 Macro F1), but priority collapsed toward <code>high</code> (38.00% priority accuracy, 0.00 low-priority F1) and slowest mean latency (262.8s).</li>
+                <li><b>Llama 3 8B:</b> Intermediate on every aggregate metric (26.00% composite, 62.00% category, 44.00% priority, 220.4s mean latency), avoiding single-class zero F1s but trailing Gemma on composite pass rate.</li>
             </ul>
         </div>
     </div>
@@ -866,22 +1141,26 @@ class BenchmarkComparisonEngine:
         {cm_sections}
     </div>
 
-    <h2 class="section-title">🎯 Evidence-Based Deployment Recommendations</h2>
+    <h2 class="section-title">🎯 Measured Findings, Scope Limits & Conditional Recommendations</h2>
     <div class="rec-card" style="border-left-color:#3b82f6;">
-        <div class="rec-title">🥇 Best Overall Automated Triage: {py_html.escape(recs['best_overall_composite']['model'])}</div>
-        <div class="rec-body">{recs['best_overall_composite']['rationale']} Recommended when the system requires a simultaneous pass on category, priority, and summary for end-to-end autonomous routing.</div>
+        <div class="rec-title">🥇 Highest Measured Composite Accuracy: {py_html.escape(recs['best_overall_composite']['model'])} ({recs['best_overall_composite']['score']}%)</div>
+        <div class="rec-body">{py_html.escape(recs['best_overall_composite']['rationale'])}</div>
     </div>
     <div class="rec-card" style="border-left-color:#10b981;">
-        <div class="rec-title">🎯 Best Category Domain Routing: {py_html.escape(recs['best_category_classification']['model'])}</div>
-        <div class="rec-body">{recs['best_category_classification']['rationale']} Recommended when issues are triaged to department queues (Security, UI, Backend, Database) where priority is manually adjusted later.</div>
+        <div class="rec-title">🎯 Highest Measured Category Classification: {py_html.escape(recs['best_category_classification']['model'])} ({recs['best_category_classification']['score']}%)</div>
+        <div class="rec-body">{py_html.escape(recs['best_category_classification']['rationale'])}</div>
     </div>
     <div class="rec-card" style="border-left-color:#8b5cf6;">
-        <div class="rec-title">⚖️ Strategic Trade-Off & Deployment Architecture</div>
-        <div class="rec-body">{recs['best_balanced_tradeoff']['tradeoff_notes']}</div>
+        <div class="rec-title">⚖️ Balanced Trade-Off Reassessment: {py_html.escape(recs['best_balanced_tradeoff']['model'])}</div>
+        <div class="rec-body">{py_html.escape(recs['best_balanced_tradeoff']['tradeoff_notes'])}</div>
+    </div>
+    <div class="rec-card" style="border-left-color:#d97706;">
+        <div class="rec-title">⚠️ Explicit Assumptions & Measurement Boundaries</div>
+        <div class="rec-body"><ul style="margin:6px 0 0 18px; padding:0;">{limits_html}</ul></div>
     </div>
 
     <div style="margin-top:40px; padding:16px; background:#f1f5f9; border-radius:8px; font-size:0.8rem; color:#64748b; text-align:center;">
-        PromptOps Phase 6.3 Comparative Analysis Engine • Audited on 450 Verified Case Inferences • Zero External CDN Dependencies
+        PromptOps Phase 6.3.1 Audited Comparative Report • 450 Verified Case Inferences • Zero External CDN Dependencies
     </div>
 </div>
 </body>
@@ -893,12 +1172,16 @@ class BenchmarkComparisonEngine:
         """
         Renders markdown documentation for the comparison deliverables directory.
         """
-        recs = metrics["recommendations"]
+        models = metrics["models"]
+        gemma = models["gemma3:4b"]
+        mistral = models["mistral:latest"]
+        llama = models["llama3:latest"]
+
         return f"""# PromptOps Benchmark V2 Comparative Analysis Specification
 
 ## 1. Executive Summary
 
-This directory contains the official comparative evaluation artifacts for the **PromptOps Phase 6.3 Multi-Model Benchmark**.
+This directory contains the audited comparative evaluation artifacts for the **PromptOps Phase 6.3 Multi-Model Benchmark** (audited in Phase 6.3.1).
 The evaluation was conducted on the **Expanded Golden Dataset V2** (50 test cases, 3 repetitions per model, 450 total measured inferences) comparing:
 - **Gemma 3 4B** (`gemma3:4b`, Runs #10, #11, #12)
 - **Mistral 7B** (`mistral:latest`, Runs #13, #14, #15)
@@ -910,36 +1193,37 @@ The evaluation was conducted on the **Expanded Golden Dataset V2** (50 test case
 
 | Filename | Type | Purpose |
 | :--- | :---: | :--- |
-| `comparison_summary.json` | JSON | Complete machine-readable metrics, rankings, and deployment recommendations. |
+| `comparison_summary.json` | JSON | Complete machine-readable metrics, rankings, methodology notes, and audited recommendations. |
 | `model_comparison.csv` | CSV | High-level model comparison table across all classification and latency metrics. |
 | `per_class_comparison.csv` | CSV | Granular precision, recall, and F1 scores for each category and priority class. |
-| `latency_comparison.csv` | CSV | Per-repetition and aggregate latency statistics (mean, median, P95, min, max, std dev). |
+| `latency_comparison.csv` | CSV | Per-repetition wall-clock duration, amortized throughput, and per-case latency statistics. |
 | `repetition_consistency.json` | JSON | Consistency analysis across repetitions 1, 2, and 3. |
-| `reliability_comparison.json` | JSON | Reliability, parsing, and JSON validity metrics (100% success rate across 450 inferences). |
-| `confusion_matrices.json` | JSON | Full $8 \\times 9$ category and $3 \\times 4$ priority confusion matrices and top confused pairs. |
-| `comparative_report.html` | HTML | Standalone, responsive HTML visualization with embedded CSS and SVG charts. |
+| `reliability_comparison.json` | JSON | Reliability, JSON validity, markdown fence compliance, and taxonomy validity metrics (separated from classification accuracy). |
+| `confusion_matrices.json` | JSON | Observed `8 × 8` category and `3 × 3` priority confusion matrices (expanding to `8 × (8+k)` / `3 × (3+k)` when `<error>` or unsupported labels occur) and top confused pairs. |
+| `comparative_report.html` | HTML | Standalone, responsive HTML visualization with embedded CSS and exact SVG scatter plot. |
 
 ---
 
-## 3. High-Level Findings & Rankings
+## 3. Audited Findings & Rankings
 
-1. **Overall Composite Accuracy:**
-   - **Gemma 3 4B:** 32.00% (Rank #1)
-   - **Llama 3 8B:** 26.00% (Rank #2)
-   - **Mistral 7B:** 24.00% (Rank #3)
-2. **Category Classification Accuracy & Macro F1:**
-   - **Mistral 7B:** 70.00% (Macro F1: 0.6894, Rank #1)
-   - **Llama 3 8B:** 62.00% (Macro F1: 0.5970, Rank #2)
-   - **Gemma 3 4B:** 48.00% (Macro F1: 0.4357, Rank #3)
-3. **Priority Classification Accuracy:**
-   - **Gemma 3 4B:** 52.00% (Rank #1)
-   - **Llama 3 8B:** 44.00% (Rank #2)
-   - **Mistral 7B:** 38.00% (Rank #3)
+1. **Overall Composite Accuracy (Category + Priority + Valid Summary):**
+   - **Gemma 3 4B:** {gemma['composite_accuracy']:.2f}% (Rank #1)
+   - **Llama 3 8B:** {llama['composite_accuracy']:.2f}% (Rank #2)
+   - **Mistral 7B:** {mistral['composite_accuracy']:.2f}% (Rank #3)
+2. **Category Classification Accuracy, Macro F1 & Weighted F1:**
+   - **Mistral 7B:** {mistral['category_accuracy']:.2f}% (Macro F1: {mistral['category_metrics']['macro_avg']['f1']:.4f}, Weighted F1: {mistral['category_metrics']['weighted_avg']['f1']:.4f}, Rank #1)
+   - **Llama 3 8B:** {llama['category_accuracy']:.2f}% (Macro F1: {llama['category_metrics']['macro_avg']['f1']:.4f}, Weighted F1: {llama['category_metrics']['weighted_avg']['f1']:.4f}, Rank #2)
+   - **Gemma 3 4B:** {gemma['category_accuracy']:.2f}% (Macro F1: {gemma['category_metrics']['macro_avg']['f1']:.4f}, Weighted F1: {gemma['category_metrics']['weighted_avg']['f1']:.4f}, Rank #3)
+3. **Priority Classification Accuracy & Macro F1:**
+   - **Gemma 3 4B:** {gemma['priority_accuracy']:.2f}% (Macro F1: {gemma['priority_metrics']['macro_avg']['f1']:.4f}, Rank #1)
+   - **Llama 3 8B:** {llama['priority_accuracy']:.2f}% (Macro F1: {llama['priority_metrics']['macro_avg']['f1']:.4f}, Rank #2)
+   - **Mistral 7B:** {mistral['priority_accuracy']:.2f}% (Macro F1: {mistral['priority_metrics']['macro_avg']['f1']:.4f}, Rank #3)
 
 ---
 
-## 4. Evidence-Based Deployment Recommendations
+## 4. Latency Instrumentation & Scope Boundaries
 
-- **Autonomous End-to-End Triage:** Deploy **Gemma 3 4B**. Achieves the highest composite success rate (32.00%) and lowest mean latency.
-- **Queue/Department Routing:** Deploy **Mistral 7B**. Achieves the highest category classification accuracy (70.00%) with superior F1 in technical backend, database, and UI tickets.
+- **Per-Case Request Latency vs. Wall-Clock Duration:** `EvaluationRunner` captures `time.perf_counter()` prior to acquiring `asyncio.Semaphore(5)`. Reported per-case latencies therefore include semaphore queueing and concurrent Ollama request contention, whereas repetition wall-clock duration (`381.5s–642.2s` per 50-case run) reflects actual end-to-end batch time.
+- **No Single Clear Winner:** Composite accuracies (`24.0%–32.0%`) under `prompt/v1.yaml` show substantial room for prompt improvement before unattended autonomous triage.
+- **Hardware & Memory Boundaries:** Runtime memory/VRAM was not measured, and single-workstation rankings must not be assumed to hold on cloud GPU infrastructure or other serving engines.
 """

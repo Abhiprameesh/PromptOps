@@ -5,12 +5,15 @@
       "inconsistent_case_count": 0,
       "inconsistent_case_ids": [],
       "accuracy_std_across_reps": 0.0,
-      "mean_latency_std_across_reps": 16966.38
+      "mean_latency_std_across_reps": 16966.38,
+      "determinism_note": "Observed zero prediction variance across 3 repetitions at temperature=0.0 on this host. Note that temperature=0.0 does not guarantee universal determinism across different hardware, drivers, or batch sizes."
     },
     "repetitions": {
       "rep_1": {
         "run_id": 10,
         "accuracy": 32.0,
+        "wall_clock_duration_sec": 425.9,
+        "amortized_sec_per_case": 8.52,
         "mean_ms": 222072.09,
         "median_ms": 226066.36,
         "p95_ms": 413897.85,
@@ -22,6 +25,8 @@
       "rep_2": {
         "run_id": 11,
         "accuracy": 32.0,
+        "wall_clock_duration_sec": 382.67,
+        "amortized_sec_per_case": 7.65,
         "mean_ms": 193060.71,
         "median_ms": 192782.65,
         "p95_ms": 371044.13,
@@ -33,6 +38,8 @@
       "rep_3": {
         "run_id": 12,
         "accuracy": 32.0,
+        "wall_clock_duration_sec": 381.5,
+        "amortized_sec_per_case": 7.63,
         "mean_ms": 192324.07,
         "median_ms": 191825.0,
         "p95_ms": 369721.07,
@@ -49,12 +56,15 @@
       "inconsistent_case_count": 0,
       "inconsistent_case_ids": [],
       "accuracy_std_across_reps": 0.0,
-      "mean_latency_std_across_reps": 74905.28
+      "mean_latency_std_across_reps": 74905.28,
+      "determinism_note": "Observed zero prediction variance across 3 repetitions at temperature=0.0 on this host. Note that temperature=0.0 does not guarantee universal determinism across different hardware, drivers, or batch sizes."
     },
     "repetitions": {
       "rep_1": {
         "run_id": 13,
         "accuracy": 24.0,
+        "wall_clock_duration_sec": 436.44,
+        "amortized_sec_per_case": 8.73,
         "mean_ms": 218120.44,
         "median_ms": 214787.46,
         "p95_ms": 421606.85,
@@ -66,6 +76,8 @@
       "rep_2": {
         "run_id": 14,
         "accuracy": 24.0,
+        "wall_clock_duration_sec": 440.12,
+        "amortized_sec_per_case": 8.8,
         "mean_ms": 220938.91,
         "median_ms": 218742.44,
         "p95_ms": 425070.92,
@@ -77,6 +89,8 @@
       "rep_3": {
         "run_id": 15,
         "accuracy": 24.0,
+        "wall_clock_duration_sec": 642.16,
+        "amortized_sec_per_case": 12.84,
         "mean_ms": 349246.47,
         "median_ms": 341996.45,
         "p95_ms": 624117.11,
@@ -93,12 +107,15 @@
       "inconsistent_case_count": 0,
       "inconsistent_case_ids": [],
       "accuracy_std_across_reps": 0.0,
-      "mean_latency_std_across_reps": 14132.78
+      "mean_latency_std_across_reps": 14132.78,
+      "determinism_note": "Observed zero prediction variance across 3 repetitions at temperature=0.0 on this host. Note that temperature=0.0 does not guarantee universal determinism across different hardware, drivers, or batch sizes."
     },
     "repetitions": {
       "rep_1": {
         "run_id": 16,
         "accuracy": 26.0,
+        "wall_clock_duration_sec": 428.68,
+        "amortized_sec_per_case": 8.57,
         "mean_ms": 211337.77,
         "median_ms": 208350.87,
         "p95_ms": 411261.81,
@@ -110,6 +127,8 @@
       "rep_2": {
         "run_id": 17,
         "accuracy": 26.0,
+        "wall_clock_duration_sec": 456.51,
+        "amortized_sec_per_case": 9.13,
         "mean_ms": 236700.2,
         "median_ms": 233348.13,
         "p95_ms": 443135.39,
@@ -121,6 +140,8 @@
       "rep_3": {
         "run_id": 18,
         "accuracy": 26.0,
+        "wall_clock_duration_sec": 424.17,
+        "amortized_sec_per_case": 8.48,
         "mean_ms": 213213.1,
         "median_ms": 213613.86,
         "p95_ms": 410773.73,

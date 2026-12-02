@@ -1,4 +1,13 @@
 {
+  "methodology": {
+    "metric_definitions": {
+      "composite_accuracy": "Percentage of evaluated cases where normalized category matches, normalized priority matches, AND summary is non-empty/valid. Not an arithmetic average of category and priority accuracy.",
+      "category_accuracy": "Percentage of evaluated cases where predicted category is in the 8-class taxonomy and matches ground truth (case-insensitive, trimmed). Denominator includes all evaluated cases.",
+      "priority_accuracy": "Percentage of evaluated cases where predicted priority is in the 3-class taxonomy and matches ground truth (case-insensitive, trimmed). Denominator includes all evaluated cases.",
+      "weighted_f1": "sum(per_class_f1 * class_support) / total_support across all ground-truth target classes."
+    },
+    "latency_instrumentation_note": "EvaluationRunner starts time.perf_counter() before acquiring asyncio.Semaphore(5) across all 50 tasks. Therefore, per-case request latency captures semaphore wait time, host scheduling, and Ollama queue/inference contention under concurrency=5, rather than isolated single-request model execution time. Per-repetition wall-clock duration (duration_sec) records total elapsed time for all 50 cases."
+  },
   "models": {
     "gemma3:4b": {
       "composite_accuracy": 32.0,
@@ -199,6 +208,48 @@
           }
         }
       },
+      "category_matrix_meta": {
+        "rows": 8,
+        "cols": 8,
+        "dimensions": "8x8",
+        "row_labels": [
+          "authentication",
+          "backend",
+          "bug",
+          "database",
+          "documentation",
+          "feature-request",
+          "performance",
+          "ui"
+        ],
+        "col_labels": [
+          "authentication",
+          "backend",
+          "bug",
+          "database",
+          "documentation",
+          "feature-request",
+          "performance",
+          "ui"
+        ],
+        "extra_columns": []
+      },
+      "priority_matrix_meta": {
+        "rows": 3,
+        "cols": 3,
+        "dimensions": "3x3",
+        "row_labels": [
+          "high",
+          "low",
+          "medium"
+        ],
+        "col_labels": [
+          "high",
+          "low",
+          "medium"
+        ],
+        "extra_columns": []
+      },
       "aggregate_latency": {
         "mean_ms": 202485.63,
         "median_ms": 203242.32,
@@ -207,12 +258,17 @@
         "max_ms": 425658.58,
         "std_ms": 117793.62,
         "variance_ms": 13875337351.05,
-        "total_samples": 150
+        "total_samples": 150,
+        "total_wall_clock_sec": 1190.07,
+        "mean_wall_clock_sec_per_rep": 396.69,
+        "amortized_sec_per_case": 7.93
       },
       "repetition_latency": {
         "rep_1": {
           "run_id": 10,
           "accuracy": 32.0,
+          "wall_clock_duration_sec": 425.9,
+          "amortized_sec_per_case": 8.52,
           "mean_ms": 222072.09,
           "median_ms": 226066.36,
           "p95_ms": 413897.85,
@@ -224,6 +280,8 @@
         "rep_2": {
           "run_id": 11,
           "accuracy": 32.0,
+          "wall_clock_duration_sec": 382.67,
+          "amortized_sec_per_case": 7.65,
           "mean_ms": 193060.71,
           "median_ms": 192782.65,
           "p95_ms": 371044.13,
@@ -235,6 +293,8 @@
         "rep_3": {
           "run_id": 12,
           "accuracy": 32.0,
+          "wall_clock_duration_sec": 381.5,
+          "amortized_sec_per_case": 7.63,
           "mean_ms": 192324.07,
           "median_ms": 191825.0,
           "p95_ms": 369721.07,
@@ -249,15 +309,26 @@
         "inconsistent_case_count": 0,
         "inconsistent_case_ids": [],
         "accuracy_std_across_reps": 0.0,
-        "mean_latency_std_across_reps": 16966.38
+        "mean_latency_std_across_reps": 16966.38,
+        "determinism_note": "Observed zero prediction variance across 3 repetitions at temperature=0.0 on this host. Note that temperature=0.0 does not guarantee universal determinism across different hardware, drivers, or batch sizes."
       },
       "reliability": {
         "total_inferences": 150,
         "successful_inferences": 150,
         "failed_inferences": 0,
+        "valid_json_responses": 150,
         "invalid_json_responses": 0,
+        "markdown_fenced_responses": 150,
+        "valid_taxonomy_predictions": 150,
+        "unsupported_category_predictions": 0,
+        "unsupported_priority_predictions": 0,
+        "valid_summary_count": 150,
+        "correct_composite_classifications": 48,
         "success_rate_pct": 100.0,
-        "invalid_json_rate_pct": 0.0
+        "valid_json_rate_pct": 100.0,
+        "invalid_json_rate_pct": 0.0,
+        "valid_taxonomy_rate_pct": 100.0,
+        "composite_classification_accuracy_pct": 32.0
       },
       "top_confused_pairs": [
         {
@@ -486,6 +557,48 @@
           }
         }
       },
+      "category_matrix_meta": {
+        "rows": 8,
+        "cols": 8,
+        "dimensions": "8x8",
+        "row_labels": [
+          "authentication",
+          "backend",
+          "bug",
+          "database",
+          "documentation",
+          "feature-request",
+          "performance",
+          "ui"
+        ],
+        "col_labels": [
+          "authentication",
+          "backend",
+          "bug",
+          "database",
+          "documentation",
+          "feature-request",
+          "performance",
+          "ui"
+        ],
+        "extra_columns": []
+      },
+      "priority_matrix_meta": {
+        "rows": 3,
+        "cols": 3,
+        "dimensions": "3x3",
+        "row_labels": [
+          "high",
+          "low",
+          "medium"
+        ],
+        "col_labels": [
+          "high",
+          "low",
+          "medium"
+        ],
+        "extra_columns": []
+      },
       "aggregate_latency": {
         "mean_ms": 262768.6,
         "median_ms": 250059.67,
@@ -494,12 +607,17 @@
         "max_ms": 642109.43,
         "std_ms": 159661.34,
         "variance_ms": 25491744748.98,
-        "total_samples": 150
+        "total_samples": 150,
+        "total_wall_clock_sec": 1518.72,
+        "mean_wall_clock_sec_per_rep": 506.24,
+        "amortized_sec_per_case": 10.12
       },
       "repetition_latency": {
         "rep_1": {
           "run_id": 13,
           "accuracy": 24.0,
+          "wall_clock_duration_sec": 436.44,
+          "amortized_sec_per_case": 8.73,
           "mean_ms": 218120.44,
           "median_ms": 214787.46,
           "p95_ms": 421606.85,
@@ -511,6 +629,8 @@
         "rep_2": {
           "run_id": 14,
           "accuracy": 24.0,
+          "wall_clock_duration_sec": 440.12,
+          "amortized_sec_per_case": 8.8,
           "mean_ms": 220938.91,
           "median_ms": 218742.44,
           "p95_ms": 425070.92,
@@ -522,6 +642,8 @@
         "rep_3": {
           "run_id": 15,
           "accuracy": 24.0,
+          "wall_clock_duration_sec": 642.16,
+          "amortized_sec_per_case": 12.84,
           "mean_ms": 349246.47,
           "median_ms": 341996.45,
           "p95_ms": 624117.11,
@@ -536,15 +658,26 @@
         "inconsistent_case_count": 0,
         "inconsistent_case_ids": [],
         "accuracy_std_across_reps": 0.0,
-        "mean_latency_std_across_reps": 74905.28
+        "mean_latency_std_across_reps": 74905.28,
+        "determinism_note": "Observed zero prediction variance across 3 repetitions at temperature=0.0 on this host. Note that temperature=0.0 does not guarantee universal determinism across different hardware, drivers, or batch sizes."
       },
       "reliability": {
         "total_inferences": 150,
         "successful_inferences": 150,
         "failed_inferences": 0,
+        "valid_json_responses": 150,
         "invalid_json_responses": 0,
+        "markdown_fenced_responses": 0,
+        "valid_taxonomy_predictions": 150,
+        "unsupported_category_predictions": 0,
+        "unsupported_priority_predictions": 0,
+        "valid_summary_count": 150,
+        "correct_composite_classifications": 36,
         "success_rate_pct": 100.0,
-        "invalid_json_rate_pct": 0.0
+        "valid_json_rate_pct": 100.0,
+        "invalid_json_rate_pct": 0.0,
+        "valid_taxonomy_rate_pct": 100.0,
+        "composite_classification_accuracy_pct": 24.0
       },
       "top_confused_pairs": [
         {
@@ -773,6 +906,48 @@
           }
         }
       },
+      "category_matrix_meta": {
+        "rows": 8,
+        "cols": 8,
+        "dimensions": "8x8",
+        "row_labels": [
+          "authentication",
+          "backend",
+          "bug",
+          "database",
+          "documentation",
+          "feature-request",
+          "performance",
+          "ui"
+        ],
+        "col_labels": [
+          "authentication",
+          "backend",
+          "bug",
+          "database",
+          "documentation",
+          "feature-request",
+          "performance",
+          "ui"
+        ],
+        "extra_columns": []
+      },
+      "priority_matrix_meta": {
+        "rows": 3,
+        "cols": 3,
+        "dimensions": "3x3",
+        "row_labels": [
+          "high",
+          "low",
+          "medium"
+        ],
+        "col_labels": [
+          "high",
+          "low",
+          "medium"
+        ],
+        "extra_columns": []
+      },
       "aggregate_latency": {
         "mean_ms": 220417.02,
         "median_ms": 219974.63,
@@ -781,12 +956,17 @@
         "max_ms": 456360.24,
         "std_ms": 129225.52,
         "variance_ms": 16699235085.17,
-        "total_samples": 150
+        "total_samples": 150,
+        "total_wall_clock_sec": 1309.36,
+        "mean_wall_clock_sec_per_rep": 436.45,
+        "amortized_sec_per_case": 8.73
       },
       "repetition_latency": {
         "rep_1": {
           "run_id": 16,
           "accuracy": 26.0,
+          "wall_clock_duration_sec": 428.68,
+          "amortized_sec_per_case": 8.57,
           "mean_ms": 211337.77,
           "median_ms": 208350.87,
           "p95_ms": 411261.81,
@@ -798,6 +978,8 @@
         "rep_2": {
           "run_id": 17,
           "accuracy": 26.0,
+          "wall_clock_duration_sec": 456.51,
+          "amortized_sec_per_case": 9.13,
           "mean_ms": 236700.2,
           "median_ms": 233348.13,
           "p95_ms": 443135.39,
@@ -809,6 +991,8 @@
         "rep_3": {
           "run_id": 18,
           "accuracy": 26.0,
+          "wall_clock_duration_sec": 424.17,
+          "amortized_sec_per_case": 8.48,
           "mean_ms": 213213.1,
           "median_ms": 213613.86,
           "p95_ms": 410773.73,
@@ -823,15 +1007,26 @@
         "inconsistent_case_count": 0,
         "inconsistent_case_ids": [],
         "accuracy_std_across_reps": 0.0,
-        "mean_latency_std_across_reps": 14132.78
+        "mean_latency_std_across_reps": 14132.78,
+        "determinism_note": "Observed zero prediction variance across 3 repetitions at temperature=0.0 on this host. Note that temperature=0.0 does not guarantee universal determinism across different hardware, drivers, or batch sizes."
       },
       "reliability": {
         "total_inferences": 150,
         "successful_inferences": 150,
         "failed_inferences": 0,
+        "valid_json_responses": 150,
         "invalid_json_responses": 0,
+        "markdown_fenced_responses": 0,
+        "valid_taxonomy_predictions": 150,
+        "unsupported_category_predictions": 0,
+        "unsupported_priority_predictions": 0,
+        "valid_summary_count": 150,
+        "correct_composite_classifications": 39,
         "success_rate_pct": 100.0,
-        "invalid_json_rate_pct": 0.0
+        "valid_json_rate_pct": 100.0,
+        "invalid_json_rate_pct": 0.0,
+        "valid_taxonomy_rate_pct": 100.0,
+        "composite_classification_accuracy_pct": 26.0
       },
       "top_confused_pairs": [
         {
@@ -890,29 +1085,55 @@
     ]
   },
   "recommendations": {
+    "overall_verdict": "no_single_clear_winner",
+    "measured_observations": {
+      "composite_accuracy": {
+        "gemma3:4b": 32.0,
+        "llama3:latest": 26.0,
+        "mistral:latest": 24.0
+      },
+      "category_accuracy": {
+        "mistral:latest": 70.0,
+        "llama3:latest": 62.0,
+        "gemma3:4b": 48.0
+      },
+      "priority_accuracy": {
+        "gemma3:4b": 52.0,
+        "llama3:latest": 44.0,
+        "mistral:latest": 38.0
+      },
+      "runtime_memory_measured": false,
+      "cloud_hardware_benchmarked": false
+    },
+    "assumptions_and_scope_limits": [
+      "All measurements come from a single Windows 11 workstation under 5-worker asyncio semaphore concurrency using local Ollama default quantizations.",
+      "Runtime RAM/VRAM usage was not instrumented or measured; on-disk model sizes from `ollama list` must not be cited as runtime memory footprints.",
+      "Latency and relative performance rankings observed on this workstation must not be extrapolated to cloud GPUs, alternative serving engines (e.g., vLLM, TensorRT-LLM), or other quantizations without re-benchmarking.",
+      "With composite accuracies between 24.0% and 32.0% under prompt v1.yaml, none of the evaluated models achieves production-ready accuracy for unattended end-to-end autonomous triage."
+    ],
     "best_overall_composite": {
       "model": "gemma3:4b",
       "score": 32.0,
-      "rationale": "Achieved the highest composite pass rate (32.00%) requiring simultaneous accuracy in category, priority, and summary validity."
+      "rationale": "Measured highest composite pass rate (32.00%, 16/50) requiring simultaneous correctness in category, priority, and valid summary. However, its category accuracy is the lowest of the three (48.00%, 0.00 F1 on feature-request) and it wrapped 150/150 JSON outputs in markdown fences."
     },
     "best_category_classification": {
       "model": "mistral:latest",
       "score": 70.0,
-      "rationale": "Highest category classification accuracy (70.00%) and macro F1 (0.6894), correctly mapping diverse architectural issues to their exact domain."
+      "rationale": "Measured highest category accuracy (70.00%, 35/50) and category macro F1 (0.6894). Suitable as a domain-routing candidate only if priority assignment is handled separately, as priority accuracy dropped to 38.00% (low-priority F1 = 0.00)."
     },
     "best_priority_classification": {
       "model": "gemma3:4b",
       "score": 52.0,
-      "rationale": "Highest priority triage accuracy (52.00%) and priority macro F1 (0.4505), with significantly fewer severity misclassifications."
+      "rationale": "Measured highest priority triage accuracy (52.00%, 26/50) and priority macro F1 (0.4505), though low-priority recall remains weak (16.67%)."
     },
     "best_latency": {
       "model": "gemma3:4b",
       "score_ms": 202485.63,
-      "rationale": "Lowest mean latency (202,485.6 ms across 150 samples) with fast execution cycles under 5-worker semaphore concurrency."
+      "rationale": "Measured lowest mean per-case request latency (202,485.63 ms across 150 samples; wall-clock 381.5s\u2013425.9s per 50-case repetition) under 5-worker semaphore concurrency on this specific test host."
     },
     "best_balanced_tradeoff": {
-      "model": "mistral:latest",
-      "tradeoff_notes": "Mistral 7B delivers superior category discrimination (70.00% vs 48.00% for Gemma) with top F1 scores in backend, database, and UI. However, Gemma 3 4B achieves superior composite accuracy (32.00% vs 24.00%) due to better priority triage calibration. For routing/triage where category routing is paramount, Mistral 7B is the recommended choice. For automated end-to-end SLA triage where priority and summary correctness are required, Gemma 3 4B is the recommended choice."
+      "model": "none (task-dependent)",
+      "tradeoff_notes": "No single model is clearly superior across all dimensions. Mistral 7B leads category classification (70.00% vs 48.00% Gemma) but collapses on low/medium priority (38.00% priority accuracy) and has the highest mean latency (262.8s). Gemma 3 4B leads composite accuracy (32.00%), priority accuracy (52.00%), and measured latency (202.5s), but misses all feature-request cases (0.00 F1). Llama 3 8B ranks second on every headline metric (26.00% composite, 62.00% category, 44.00% priority, 220.4s mean latency), avoiding the single-class zeros of Gemma and Mistral, yet its 26.00% composite accuracy trails Gemma by 6.0 pp and shows weak authentication (0.25 F1), feature-request (0.2857 F1), and low-priority (0.1538 F1) performance. Prompt optimization (Phase 6.4) is recommended before selecting a single production model."
     }
   }
 }

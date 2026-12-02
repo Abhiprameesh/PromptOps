@@ -1,5 +1,9 @@
 {
   "gemma3:4b": {
+    "category_matrix_dimensions": "8x8",
+    "priority_matrix_dimensions": "3x3",
+    "extra_category_columns": [],
+    "extra_priority_columns": [],
     "category_confusion_matrix": {
       "authentication": {
         "authentication": 1,
@@ -128,6 +132,10 @@
     ]
   },
   "mistral:latest": {
+    "category_matrix_dimensions": "8x8",
+    "priority_matrix_dimensions": "3x3",
+    "extra_category_columns": [],
+    "extra_priority_columns": [],
     "category_confusion_matrix": {
       "authentication": {
         "authentication": 3,
@@ -256,6 +264,10 @@
     ]
   },
   "llama3:latest": {
+    "category_matrix_dimensions": "8x8",
+    "priority_matrix_dimensions": "3x3",
+    "extra_category_columns": [],
+    "extra_priority_columns": [],
     "category_confusion_matrix": {
       "authentication": {
         "authentication": 1,

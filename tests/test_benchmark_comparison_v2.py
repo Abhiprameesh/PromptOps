@@ -250,6 +250,131 @@ class TestBenchmarkComparisonV2(unittest.TestCase):
         self.assertEqual(run_count, 5, "data/evaluation.db runs must remain exactly 5")
         self.assertEqual(case_count, 25, "data/evaluation.db cases must remain exactly 25")
 
+    def test_unsupported_category_and_priority_predictions(self):
+        """Verify unsupported category/priority predictions are counted incorrect, reduce recall/F1, and expand CM columns."""
+        from app.evaluation.runner import compute_classification_metrics
+
+        y_true_cat = ["authentication", "backend", "bug", "database"]
+        # 'security' is an unsupported category; None maps to '<error>'
+        y_pred_cat = ["security", "backend", None, "database"]
+        cat_metrics = compute_classification_metrics(y_true_cat, y_pred_cat)
+
+        self.assertEqual(cat_metrics["accuracy"], 50.0)
+        # 'authentication' had 0 TP, 1 FN -> recall 0.0, F1 0.0
+        self.assertEqual(cat_metrics["per_class"]["authentication"]["recall"], 0.0)
+        self.assertEqual(cat_metrics["per_class"]["authentication"]["f1"], 0.0)
+        # 'bug' had 0 TP, 1 FN (<error>) -> recall 0.0, F1 0.0
+        self.assertEqual(cat_metrics["per_class"]["bug"]["recall"], 0.0)
+        self.assertEqual(cat_metrics["per_class"]["bug"]["f1"], 0.0)
+        # Confusion matrix has 4 rows and 6 columns (4 target + 'security' + '<error>')
+        cm_cat = cat_metrics["confusion_matrix"]
+        self.assertEqual(len(cm_cat), 4)
+        cat_cols = set(col for row in cm_cat.values() for col in row.keys())
+        self.assertIn("security", cat_cols)
+        self.assertIn("<error>", cat_cols)
+        self.assertEqual(cm_cat["authentication"]["security"], 1)
+        self.assertEqual(cm_cat["bug"]["<error>"], 1)
+
+        y_true_pri = ["low", "medium", "high"]
+        y_pred_pri = ["critical", "medium", "high"]  # 'critical' is unsupported priority
+        pri_metrics = compute_classification_metrics(y_true_pri, y_pred_pri)
+        self.assertEqual(pri_metrics["accuracy"], 66.67)
+        self.assertEqual(pri_metrics["per_class"]["low"]["recall"], 0.0)
+        self.assertEqual(pri_metrics["per_class"]["low"]["f1"], 0.0)
+        cm_pri = pri_metrics["confusion_matrix"]
+        pri_cols = set(col for row in cm_pri.values() for col in row.keys())
+        self.assertIn("critical", pri_cols)
+        self.assertEqual(cm_pri["low"]["critical"], 1)
+
+        # Also verify BenchmarkComparisonEngine._evaluate_case_taxonomy_and_pass rejects unsupported labels
+        bad_cat_case = {
+            "expected_category": "security",
+            "predicted_category": "security",  # even if expected matched, unsupported category cannot pass taxonomy
+            "expected_priority": "high",
+            "predicted_priority": "high",
+            "summary_valid": True,
+        }
+        flags = BenchmarkComparisonEngine._evaluate_case_taxonomy_and_pass(bad_cat_case)
+        self.assertFalse(flags["cat_in_taxonomy"])
+        self.assertFalse(flags["cat_correct"])
+        self.assertFalse(flags["composite_passed"])
+
+        bad_pri_case = {
+            "expected_category": "bug",
+            "predicted_category": "bug",
+            "expected_priority": "high",
+            "predicted_priority": "critical",
+            "summary_valid": True,
+        }
+        flags_pri = BenchmarkComparisonEngine._evaluate_case_taxonomy_and_pass(bad_pri_case)
+        self.assertFalse(flags_pri["pri_in_taxonomy"])
+        self.assertFalse(flags_pri["pri_correct"])
+        self.assertFalse(flags_pri["composite_passed"])
+
+    def test_confusion_matrix_dimensions_and_labels(self):
+        """Verify audited benchmark confusion matrices are strictly 8x8 (category) and 3x3 (priority) with zero extra columns."""
+        for m_name, m_info in self.metrics["models"].items():
+            cat_meta = m_info["category_matrix_meta"]
+            pri_meta = m_info["priority_matrix_meta"]
+            self.assertEqual(cat_meta["dimensions"], "8x8", f"{m_name} category matrix should be 8x8")
+            self.assertEqual(cat_meta["extra_columns"], [])
+            self.assertEqual(set(cat_meta["row_labels"]), set(SUPPORTED_CATEGORIES))
+            self.assertEqual(set(cat_meta["col_labels"]), set(SUPPORTED_CATEGORIES))
+
+            self.assertEqual(pri_meta["dimensions"], "3x3", f"{m_name} priority matrix should be 3x3")
+            self.assertEqual(pri_meta["extra_columns"], [])
+            self.assertEqual(set(pri_meta["row_labels"]), set(SUPPORTED_PRIORITIES))
+            self.assertEqual(set(pri_meta["col_labels"]), set(SUPPORTED_PRIORITIES))
+
+    def test_weighted_f1_independent_verification(self):
+        """Independently verify weighted F1 = sum(F1 * support) / total_support and confirm macro != weighted under uneven support."""
+        for m_name, m_info in self.metrics["models"].items():
+            for target_key in ("category_metrics", "priority_metrics"):
+                t_metrics = m_info[target_key]
+                per_class = t_metrics["per_class"]
+                total_supp = sum(v["support"] for v in per_class.values())
+                self.assertEqual(total_supp, 50)
+                indep_weighted_f1 = round(
+                    sum(v["f1"] * v["support"] for v in per_class.values()) / total_supp,
+                    4,
+                )
+                self.assertEqual(t_metrics["weighted_avg"]["f1"], indep_weighted_f1)
+                self.assertNotEqual(
+                    t_metrics["macro_avg"]["f1"],
+                    t_metrics["weighted_avg"]["f1"],
+                    f"{m_name} {target_key} macro and weighted F1 should differ under unbalanced support",
+                )
+
+    def test_reliability_vs_classification_validity(self):
+        """Verify valid JSON, valid taxonomy, and accurate classification are tracked distinctly."""
+        for m_name, m_info in self.metrics["models"].items():
+            rel = m_info["reliability"]
+            self.assertEqual(rel["valid_json_rate_pct"], 100.0)
+            self.assertEqual(rel["valid_taxonomy_rate_pct"], 100.0)
+            self.assertEqual(rel["unsupported_category_predictions"], 0)
+            self.assertEqual(rel["unsupported_priority_predictions"], 0)
+            self.assertLess(rel["composite_classification_accuracy_pct"], 50.0)
+            self.assertNotEqual(rel["valid_json_rate_pct"], rel["composite_classification_accuracy_pct"])
+
+        # Gemma wrapped outputs in markdown fences despite prompt instruction
+        self.assertEqual(self.metrics["models"]["gemma3:4b"]["reliability"]["markdown_fenced_responses"], 150)
+        self.assertEqual(self.metrics["models"]["mistral:latest"]["reliability"]["markdown_fenced_responses"], 0)
+        self.assertEqual(self.metrics["models"]["llama3:latest"]["reliability"]["markdown_fenced_responses"], 0)
+
+    def test_deployment_recommendation_evidence_boundaries(self):
+        """Verify recommendations distinguish measured data from assumptions and contain no fabricated memory/cloud claims."""
+        recs = self.metrics["recommendations"]
+        self.assertEqual(recs["overall_verdict"], "no_single_clear_winner")
+        self.assertFalse(recs["measured_observations"]["runtime_memory_measured"])
+        self.assertFalse(recs["measured_observations"]["cloud_hardware_benchmarked"])
+        self.assertGreaterEqual(len(recs["assumptions_and_scope_limits"]), 3)
+
+        summary_text = (self.output_dir / "comparison_summary.json").read_text(encoding="utf-8")
+        html_text = (self.output_dir / "comparative_report.html").read_text(encoding="utf-8")
+        for text in (summary_text, html_text):
+            self.assertNotIn("3.3 GB", text)
+            self.assertNotIn("rankings should remain consistent", text)
+
 
 if __name__ == "__main__":
     unittest.main()

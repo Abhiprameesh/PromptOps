@@ -25,10 +25,7 @@
             padding: 24px;
             line-height: 1.5;
         }
-        .container {
-            max-width: 1200px;
-            margin: 0 auto;
-        }
+        .container { max-width: 1200px; margin: 0 auto; }
         .header {
             background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
             color: #ffffff;
@@ -65,20 +62,11 @@
         .kpi-val { font-size: 1.25rem; font-weight: 700; color: #0f172a; }
         .kpi-lbl { font-size: 0.75rem; color: #64748b; font-weight: 500; text-transform: uppercase; }
         .section-title { font-size: 1.25rem; font-weight: 700; color: #0f172a; margin: 32px 0 16px 0; border-bottom: 2px solid var(--border); padding-bottom: 8px; }
-        .report-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.88rem;
-            margin-top: 8px;
-        }
-        .report-table th, .report-table td {
-            padding: 10px 12px;
-            text-align: left;
-            border-bottom: 1px solid var(--border);
-        }
+        .report-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 8px; }
+        .report-table th, .report-table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
         .report-table th { background: #f8fafc; color: #475569; font-weight: 600; }
         .report-table tr:hover { background: #f8fafc; }
-        .cm-table th, .cm-table td { text-align: center; padding: 6px 8px; font-size: 0.8rem; }
+        .cm-table th, .cm-table td { text-align: center; padding: 5px 6px; font-size: 0.76rem; }
         .rec-card { background: #ffffff; border-left: 4px solid var(--accent); padding: 16px; border-radius: 8px; margin-bottom: 12px; border: 1px solid var(--border); border-left-width: 4px; }
         .rec-title { font-weight: 700; font-size: 1rem; color: #0f172a; margin-bottom: 4px; }
         .rec-body { font-size: 0.88rem; color: #475569; }
@@ -93,9 +81,9 @@
             <span class="badge badge-env">Golden Dataset: V2 (50 Cases)</span>
             <span class="badge badge-env">Prompt: v1.yaml</span>
             <span class="badge badge-env">Temperature: 0.0</span>
-            <span class="badge badge-env">Platform: Windows 11</span>
+            <span class="badge badge-env">Platform: Windows 11 (Single Host)</span>
             <span class="badge badge-env">Ollama: 0.40.17</span>
-            <span class="badge badge-success">Audited Inferences: 450 / 450 (100% Reliability)</span>
+            <span class="badge badge-success">Schema/Taxonomy Validity: 450 / 450 (100%)</span>
         </div>
     </div>
 
@@ -122,9 +110,10 @@
                         <div class="kpi-lbl">Cat Macro F1</div>
                     </div>
                 </div>
-                <div style="margin-top:12px; font-size:0.85rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
-                    ⏱️ Mean Latency: <b>202,485.6 ms</b><br>
-                    ⚡ Median (P50): <b>203,242.3 ms</b>
+                <div style="margin-top:12px; font-size:0.83rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
+                    ⏱️ Mean Case Latency (incl. queue): <b>202,485.6 ms</b><br>
+                    ⚡ Median Case Latency (P50): <b>203,242.3 ms</b><br>
+                    🕒 Mean Wall-Clock / 50-Case Rep: <b>396.7 s</b>
                 </div>
             </div>
             
@@ -149,9 +138,10 @@
                         <div class="kpi-lbl">Cat Macro F1</div>
                     </div>
                 </div>
-                <div style="margin-top:12px; font-size:0.85rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
-                    ⏱️ Mean Latency: <b>262,768.6 ms</b><br>
-                    ⚡ Median (P50): <b>250,059.7 ms</b>
+                <div style="margin-top:12px; font-size:0.83rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
+                    ⏱️ Mean Case Latency (incl. queue): <b>262,768.6 ms</b><br>
+                    ⚡ Median Case Latency (P50): <b>250,059.7 ms</b><br>
+                    🕒 Mean Wall-Clock / 50-Case Rep: <b>506.2 s</b>
                 </div>
             </div>
             
@@ -176,9 +166,10 @@
                         <div class="kpi-lbl">Cat Macro F1</div>
                     </div>
                 </div>
-                <div style="margin-top:12px; font-size:0.85rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
-                    ⏱️ Mean Latency: <b>220,417.0 ms</b><br>
-                    ⚡ Median (P50): <b>219,974.6 ms</b>
+                <div style="margin-top:12px; font-size:0.83rem; color:#475569; background:#f8fafc; padding:8px; border-radius:6px;">
+                    ⏱️ Mean Case Latency (incl. queue): <b>220,417.0 ms</b><br>
+                    ⚡ Median Case Latency (P50): <b>219,974.6 ms</b><br>
+                    🕒 Mean Wall-Clock / 50-Case Rep: <b>436.4 s</b>
                 </div>
             </div>
             
@@ -196,10 +187,10 @@
                     <th>Cat Macro F1</th>
                     <th>Cat Wtd F1</th>
                     <th>Pri Macro F1</th>
-                    <th>Mean Latency</th>
+                    <th>Mean Case Latency</th>
                     <th>Median (P50)</th>
                     <th>P95 Latency</th>
-                    <th>Reliability</th>
+                    <th>Format / Taxonomy</th>
                 </tr>
             </thead>
             <tbody>
@@ -215,7 +206,7 @@
                 <td>202,485.6 ms</td>
                 <td>203,242.3 ms</td>
                 <td>382,009.4 ms</td>
-                <td><span class="badge badge-success">100.0%</span></td>
+                <td><span class="badge badge-success">100.0% JSON / 100.0% Tax.</span></td>
             </tr>
             
             <tr>
@@ -229,7 +220,7 @@
                 <td>262,768.6 ms</td>
                 <td>250,059.7 ms</td>
                 <td>571,345.7 ms</td>
-                <td><span class="badge badge-success">100.0%</span></td>
+                <td><span class="badge badge-success">100.0% JSON / 100.0% Tax.</span></td>
             </tr>
             
             <tr>
@@ -243,7 +234,7 @@
                 <td>220,417.0 ms</td>
                 <td>219,974.6 ms</td>
                 <td>419,597.1 ms</td>
-                <td><span class="badge badge-success">100.0%</span></td>
+                <td><span class="badge badge-success">100.0% JSON / 100.0% Tax.</span></td>
             </tr>
             
             </tbody>
@@ -253,10 +244,9 @@
     <h2 class="section-title">📈 Accuracy versus Latency Trade-Off Analysis</h2>
     <div class="grid-2">
         <div class="card">
-            <h3 style="margin-top:0;">Accuracy vs. Latency Trade-off Curve</h3>
+            <h3 style="margin-top:0;">Composite Accuracy vs. Mean Case Request Latency</h3>
             
         <svg viewBox="0 0 650 320" style="width:100%; height:auto; background:#ffffff; border:1px solid #e2e8f0; border-radius:8px;">
-            <!-- Grid lines -->
             <line x1="60" y1="40" x2="600" y2="40" stroke="#f1f5f9" stroke-width="1"/>
             <line x1="60" y1="100" x2="600" y2="100" stroke="#f1f5f9" stroke-width="1"/>
             <line x1="60" y1="160" x2="600" y2="160" stroke="#f1f5f9" stroke-width="1"/>
@@ -264,44 +254,32 @@
             <line x1="60" y1="270" x2="600" y2="270" stroke="#cbd5e1" stroke-width="1.5"/>
             <line x1="60" y1="20" x2="60" y2="270" stroke="#cbd5e1" stroke-width="1.5"/>
 
-            <!-- Y Axis Labels (Composite Accuracy %) -->
             <text x="50" y="45" font-size="11" text-anchor="end" fill="#64748b">35%</text>
             <text x="50" y="105" font-size="11" text-anchor="end" fill="#64748b">30%</text>
             <text x="50" y="165" font-size="11" text-anchor="end" fill="#64748b">25%</text>
             <text x="50" y="225" font-size="11" text-anchor="end" fill="#64748b">20%</text>
             <text x="25" y="150" font-size="12" font-weight="600" text-anchor="middle" fill="#334155" transform="rotate(-90 25 150)">Composite Accuracy (%)</text>
 
-            <!-- X Axis Labels (Mean Latency ms) -->
-            <text x="100" y="290" font-size="11" text-anchor="middle" fill="#64748b">190k ms</text>
-            <text x="250" y="290" font-size="11" text-anchor="middle" fill="#64748b">220k ms</text>
-            <text x="400" y="290" font-size="11" text-anchor="middle" fill="#64748b">250k ms</text>
-            <text x="550" y="290" font-size="11" text-anchor="middle" fill="#64748b">280k ms</text>
-            <text x="330" y="310" font-size="12" font-weight="600" text-anchor="middle" fill="#334155">Mean Latency per Case (ms)</text>
+            <text x="110" y="290" font-size="11" text-anchor="middle" fill="#64748b">190k ms</text>
+            <text x="260" y="290" font-size="11" text-anchor="middle" fill="#64748b">220k ms</text>
+            <text x="410" y="290" font-size="11" text-anchor="middle" fill="#64748b">250k ms</text>
+            <text x="560" y="290" font-size="11" text-anchor="middle" fill="#64748b">280k ms</text>
+            <text x="330" y="310" font-size="12" font-weight="600" text-anchor="middle" fill="#334155">Mean Case Request Latency incl. Concurrency Queue (ms)</text>
 
-            <!-- Gemma 3 4B Point (X=160, Y=84) -->
-            <circle cx="165" cy="84" r="8" fill="#3b82f6" />
-            <text x="178" y="80" font-size="12" font-weight="700" fill="#1e40af">gemma3:4b (32%, 202k ms)</text>
-
-            <!-- Llama 3 8B Point (X=255, Y=172) -->
-            <circle cx="255" cy="172" r="8" fill="#8b5cf6" />
-            <text x="268" y="168" font-size="12" font-weight="700" fill="#6b21a8">llama3:latest (26%, 220k ms)</text>
-
-            <!-- Mistral 7B Point (X=460, Y=201) -->
-            <circle cx="475" cy="201" r="8" fill="#10b981" />
-            <text x="488" y="197" font-size="12" font-weight="700" fill="#047857">mistral:latest (24%, 263k ms)</text>
+            <circle cx="172.4" cy="76.0" r="8" fill="#3b82f6" /><text x="184.4" y="70.0" font-size="12" font-weight="700" text-anchor="start" fill="#1e40af">gemma3:4b (32.0%, 202.5s)</text><circle cx="473.8" cy="172.0" r="8" fill="#10b981" /><text x="463.8" y="166.0" font-size="12" font-weight="700" text-anchor="end" fill="#047857">mistral:latest (24.0%, 262.8s)</text><circle cx="262.1" cy="148.0" r="8" fill="#8b5cf6" /><text x="274.1" y="142.0" font-size="12" font-weight="700" text-anchor="start" fill="#6b21a8">llama3:latest (26.0%, 220.4s)</text>
         </svg>
         
             <p style="font-size:0.85rem; color:#64748b; margin-top:8px;">
-                Scatter plot positioning models by composite accuracy (%) versus mean latency per case (ms). Top-left is optimal (high accuracy, low latency).
+                Top-left is optimal (higher composite accuracy, lower request latency). Point coordinates are computed directly from audited metrics.
             </p>
         </div>
         <div class="card">
-            <h3 style="margin-top:0;">🔬 Analytical Insights & Latency Context</h3>
+            <h3 style="margin-top:0;">🔬 Analytical Insights & Latency Instrumentation</h3>
             <ul style="font-size:0.9rem; color:#334155; line-height:1.6; padding-left:20px;">
-                <li><b>Gemma 3 4B:</b> Dominates overall composite accuracy (32.00%) while delivering the lowest mean latency (~202s across concurrent batches) due to compact 4B parameter architecture.</li>
-                <li><b>Mistral 7B:</b> Demonstrates outstanding category classification capability (70.00% category accuracy, 0.6894 Macro F1), but experiences priority calibration skew (38.00% priority accuracy) that depresses overall composite pass rates.</li>
-                <li><b>Llama 3 8B:</b> Occupies a middle ground (26.00% composite accuracy, 62.00% category accuracy), maintaining solid performance across technical backend and database queries.</li>
-                <li><b>Concurrency Context:</b> Inferences executed under a concurrency limit of 5. Reported per-case latencies capture total request duration including host thread queueing, not isolated raw token generation time.</li>
+                <li><b>Per-Case vs. Wall-Clock Latency:</b> <code>EvaluationRunner</code> starts <code>time.perf_counter()</code> prior to acquiring <code>asyncio.Semaphore(5)</code>. Per-case latency therefore includes semaphore queueing + concurrent Ollama scheduling (~192s–349s mean, max ≈ wall-clock), whereas amortized wall-clock throughput per case is 7.6s–12.8s.</li>
+                <li><b>Gemma 3 4B:</b> Highest composite accuracy (32.00%) and priority accuracy (52.00%), lowest mean latency (202.5s), but lowest category accuracy (48.00%, 0.00 F1 on <code>feature-request</code>) and wrapped 150/150 responses in markdown fences.</li>
+                <li><b>Mistral 7B:</b> Highest category accuracy (70.00%, 0.6894 Macro F1), but priority collapsed toward <code>high</code> (38.00% priority accuracy, 0.00 low-priority F1) and slowest mean latency (262.8s).</li>
+                <li><b>Llama 3 8B:</b> Intermediate on every aggregate metric (26.00% composite, 62.00% category, 44.00% priority, 220.4s mean latency), avoiding single-class zero F1s but trailing Gemma on composite pass rate.</li>
             </ul>
         </div>
     </div>
@@ -327,53 +305,111 @@
     <div class="grid-3">
         
             <div class="card">
-                <h3 style="margin-top:0; color:#1e293b;">gemma3:4b: Category Confusion Matrix</h3>
-                <table class="report-table cm-table">
-                    <thead><tr><th>True \ Pred</th><th>auth</th><th>back</th><th>bug</th><th>data</th><th>docu</th><th>feat</th><th>perf</th><th>ui</th></tr></thead>
-                    <tbody><tr><td><b>authentication</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>4</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>backend</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>bug</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>database</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>documentation</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>feature-request</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td></tr><tr><td><b>performance</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>ui</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td></tr></tbody>
-                </table>
+                <h3 style="margin-top:0; color:#1e293b;">gemma3:4b</h3>
+                
+        <h4 style="margin:12px 0 6px 0; color:#1e293b;">Category Confusion Matrix (8×8)</h4>
+        <div style="overflow-x:auto;">
+            <table class="report-table cm-table">
+                <thead><tr><th>True \ Pred</th><th>authe</th><th>backe</th><th>bug</th><th>datab</th><th>docum</th><th>featu</th><th>perfo</th><th>ui</th></tr></thead>
+                <tbody><tr><td><b>authentication</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>4</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>backend</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>bug</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>database</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>documentation</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>feature-request</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td></tr><tr><td><b>performance</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>ui</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td></tr></tbody>
+            </table>
+        </div>
+        
+        
+                
+        <h4 style="margin:12px 0 6px 0; color:#1e293b;">Priority Confusion Matrix (3×3)</h4>
+        <div style="overflow-x:auto;">
+            <table class="report-table cm-table">
+                <thead><tr><th>True \ Pred</th><th>high</th><th>low</th><th>mediu</th></tr></thead>
+                <tbody><tr><td><b>high</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>17</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>low</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>5</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>2</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>5</td></tr><tr><td><b>medium</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>13</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>7</td></tr></tbody>
+            </table>
+        </div>
+        
+        
                 <div style="margin-top:10px; font-size:0.85rem; color:#64748b;">
-                    <b>Top Confused Pairs:</b>
-                    <ul style="margin:4px 0 0 16px; padding:0;">
-            <li>backend ➔ bug (5 cases)</li><li>authentication ➔ bug (4 cases)</li><li>feature-request ➔ documentation (3 cases)</li><li>database ➔ performance (2 cases)</li><li>feature-request ➔ ui (2 cases)</li></ul></div></div>
+                    <b>Top Confused Category Pairs:</b>
+                    <ul style="margin:4px 0 0 16px; padding:0;"><li>backend ➔ bug (5 cases)</li><li>authentication ➔ bug (4 cases)</li><li>feature-request ➔ documentation (3 cases)</li><li>database ➔ performance (2 cases)</li><li>feature-request ➔ ui (2 cases)</li></ul>
+                </div>
+            </div>
+            
             <div class="card">
-                <h3 style="margin-top:0; color:#1e293b;">mistral:latest: Category Confusion Matrix</h3>
-                <table class="report-table cm-table">
-                    <thead><tr><th>True \ Pred</th><th>auth</th><th>back</th><th>bug</th><th>data</th><th>docu</th><th>feat</th><th>perf</th><th>ui</th></tr></thead>
-                    <tbody><tr><td><b>authentication</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>3</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>backend</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>bug</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>database</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>documentation</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>feature-request</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td></tr><tr><td><b>performance</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>ui</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td></tr></tbody>
-                </table>
+                <h3 style="margin-top:0; color:#1e293b;">mistral:latest</h3>
+                
+        <h4 style="margin:12px 0 6px 0; color:#1e293b;">Category Confusion Matrix (8×8)</h4>
+        <div style="overflow-x:auto;">
+            <table class="report-table cm-table">
+                <thead><tr><th>True \ Pred</th><th>authe</th><th>backe</th><th>bug</th><th>datab</th><th>docum</th><th>featu</th><th>perfo</th><th>ui</th></tr></thead>
+                <tbody><tr><td><b>authentication</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>3</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>backend</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>bug</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>database</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>documentation</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>feature-request</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td></tr><tr><td><b>performance</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>ui</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td></tr></tbody>
+            </table>
+        </div>
+        
+        
+                
+        <h4 style="margin:12px 0 6px 0; color:#1e293b;">Priority Confusion Matrix (3×3)</h4>
+        <div style="overflow-x:auto;">
+            <table class="report-table cm-table">
+                <thead><tr><th>True \ Pred</th><th>high</th><th>low</th><th>mediu</th></tr></thead>
+                <tbody><tr><td><b>high</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>18</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>low</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>9</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td></tr><tr><td><b>medium</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>19</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td></tr></tbody>
+            </table>
+        </div>
+        
+        
                 <div style="margin-top:10px; font-size:0.85rem; color:#64748b;">
-                    <b>Top Confused Pairs:</b>
-                    <ul style="margin:4px 0 0 16px; padding:0;">
-            <li>authentication ➔ backend (3 cases)</li><li>bug ➔ backend (3 cases)</li><li>feature-request ➔ ui (2 cases)</li><li>backend ➔ performance (1 cases)</li><li>bug ➔ authentication (1 cases)</li></ul></div></div>
+                    <b>Top Confused Category Pairs:</b>
+                    <ul style="margin:4px 0 0 16px; padding:0;"><li>authentication ➔ backend (3 cases)</li><li>bug ➔ backend (3 cases)</li><li>feature-request ➔ ui (2 cases)</li><li>backend ➔ performance (1 cases)</li><li>bug ➔ authentication (1 cases)</li></ul>
+                </div>
+            </div>
+            
             <div class="card">
-                <h3 style="margin-top:0; color:#1e293b;">llama3:latest: Category Confusion Matrix</h3>
-                <table class="report-table cm-table">
-                    <thead><tr><th>True \ Pred</th><th>auth</th><th>back</th><th>bug</th><th>data</th><th>docu</th><th>feat</th><th>perf</th><th>ui</th></tr></thead>
-                    <tbody><tr><td><b>authentication</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>backend</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>bug</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>database</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>documentation</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>feature-request</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td></tr><tr><td><b>performance</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>ui</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td></tr></tbody>
-                </table>
+                <h3 style="margin-top:0; color:#1e293b;">llama3:latest</h3>
+                
+        <h4 style="margin:12px 0 6px 0; color:#1e293b;">Category Confusion Matrix (8×8)</h4>
+        <div style="overflow-x:auto;">
+            <table class="report-table cm-table">
+                <thead><tr><th>True \ Pred</th><th>authe</th><th>backe</th><th>bug</th><th>datab</th><th>docum</th><th>featu</th><th>perfo</th><th>ui</th></tr></thead>
+                <tbody><tr><td><b>authentication</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>backend</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>bug</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>database</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>5</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>documentation</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>4</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>1</td></tr><tr><td><b>feature-request</b></td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>3</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='color:#cbd5e1;'>0</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>2</td></tr><tr><td><b>performance</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>ui</b></td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>6</td></tr></tbody>
+            </table>
+        </div>
+        
+        
+                
+        <h4 style="margin:12px 0 6px 0; color:#1e293b;">Priority Confusion Matrix (3×3)</h4>
+        <div style="overflow-x:auto;">
+            <table class="report-table cm-table">
+                <thead><tr><th>True \ Pred</th><th>high</th><th>low</th><th>mediu</th></tr></thead>
+                <tbody><tr><td><b>high</b></td><td style='background:#dcfce7; font-weight:700; color:#166534;'>18</td><td style='color:#cbd5e1;'>0</td><td style='color:#cbd5e1;'>0</td></tr><tr><td><b>low</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>5</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>1</td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>6</td></tr><tr><td><b>medium</b></td><td style='background:#fee2e2; font-weight:600; color:#991b1b;'>17</td><td style='color:#cbd5e1;'>0</td><td style='background:#dcfce7; font-weight:700; color:#166534;'>3</td></tr></tbody>
+            </table>
+        </div>
+        
+        
                 <div style="margin-top:10px; font-size:0.85rem; color:#64748b;">
-                    <b>Top Confused Pairs:</b>
-                    <ul style="margin:4px 0 0 16px; padding:0;">
-            <li>authentication ➔ backend (3 cases)</li><li>feature-request ➔ backend (3 cases)</li><li>backend ➔ bug (2 cases)</li><li>feature-request ➔ ui (2 cases)</li><li>authentication ➔ bug (1 cases)</li></ul></div></div>
+                    <b>Top Confused Category Pairs:</b>
+                    <ul style="margin:4px 0 0 16px; padding:0;"><li>authentication ➔ backend (3 cases)</li><li>feature-request ➔ backend (3 cases)</li><li>backend ➔ bug (2 cases)</li><li>feature-request ➔ ui (2 cases)</li><li>authentication ➔ bug (1 cases)</li></ul>
+                </div>
+            </div>
+            
     </div>
 
-    <h2 class="section-title">🎯 Evidence-Based Deployment Recommendations</h2>
+    <h2 class="section-title">🎯 Measured Findings, Scope Limits & Conditional Recommendations</h2>
     <div class="rec-card" style="border-left-color:#3b82f6;">
-        <div class="rec-title">🥇 Best Overall Automated Triage: gemma3:4b</div>
-        <div class="rec-body">Achieved the highest composite pass rate (32.00%) requiring simultaneous accuracy in category, priority, and summary validity. Recommended when the system requires a simultaneous pass on category, priority, and summary for end-to-end autonomous routing.</div>
+        <div class="rec-title">🥇 Highest Measured Composite Accuracy: gemma3:4b (32.0%)</div>
+        <div class="rec-body">Measured highest composite pass rate (32.00%, 16/50) requiring simultaneous correctness in category, priority, and valid summary. However, its category accuracy is the lowest of the three (48.00%, 0.00 F1 on feature-request) and it wrapped 150/150 JSON outputs in markdown fences.</div>
     </div>
     <div class="rec-card" style="border-left-color:#10b981;">
-        <div class="rec-title">🎯 Best Category Domain Routing: mistral:latest</div>
-        <div class="rec-body">Highest category classification accuracy (70.00%) and macro F1 (0.6894), correctly mapping diverse architectural issues to their exact domain. Recommended when issues are triaged to department queues (Security, UI, Backend, Database) where priority is manually adjusted later.</div>
+        <div class="rec-title">🎯 Highest Measured Category Classification: mistral:latest (70.0%)</div>
+        <div class="rec-body">Measured highest category accuracy (70.00%, 35/50) and category macro F1 (0.6894). Suitable as a domain-routing candidate only if priority assignment is handled separately, as priority accuracy dropped to 38.00% (low-priority F1 = 0.00).</div>
     </div>
     <div class="rec-card" style="border-left-color:#8b5cf6;">
-        <div class="rec-title">⚖️ Strategic Trade-Off & Deployment Architecture</div>
-        <div class="rec-body">Mistral 7B delivers superior category discrimination (70.00% vs 48.00% for Gemma) with top F1 scores in backend, database, and UI. However, Gemma 3 4B achieves superior composite accuracy (32.00% vs 24.00%) due to better priority triage calibration. For routing/triage where category routing is paramount, Mistral 7B is the recommended choice. For automated end-to-end SLA triage where priority and summary correctness are required, Gemma 3 4B is the recommended choice.</div>
+        <div class="rec-title">⚖️ Balanced Trade-Off Reassessment: none (task-dependent)</div>
+        <div class="rec-body">No single model is clearly superior across all dimensions. Mistral 7B leads category classification (70.00% vs 48.00% Gemma) but collapses on low/medium priority (38.00% priority accuracy) and has the highest mean latency (262.8s). Gemma 3 4B leads composite accuracy (32.00%), priority accuracy (52.00%), and measured latency (202.5s), but misses all feature-request cases (0.00 F1). Llama 3 8B ranks second on every headline metric (26.00% composite, 62.00% category, 44.00% priority, 220.4s mean latency), avoiding the single-class zeros of Gemma and Mistral, yet its 26.00% composite accuracy trails Gemma by 6.0 pp and shows weak authentication (0.25 F1), feature-request (0.2857 F1), and low-priority (0.1538 F1) performance. Prompt optimization (Phase 6.4) is recommended before selecting a single production model.</div>
+    </div>
+    <div class="rec-card" style="border-left-color:#d97706;">
+        <div class="rec-title">⚠️ Explicit Assumptions & Measurement Boundaries</div>
+        <div class="rec-body"><ul style="margin:6px 0 0 18px; padding:0;"><li>All measurements come from a single Windows 11 workstation under 5-worker asyncio semaphore concurrency using local Ollama default quantizations.</li><li>Runtime RAM/VRAM usage was not instrumented or measured; on-disk model sizes from `ollama list` must not be cited as runtime memory footprints.</li><li>Latency and relative performance rankings observed on this workstation must not be extrapolated to cloud GPUs, alternative serving engines (e.g., vLLM, TensorRT-LLM), or other quantizations without re-benchmarking.</li><li>With composite accuracies between 24.0% and 32.0% under prompt v1.yaml, none of the evaluated models achieves production-ready accuracy for unattended end-to-end autonomous triage.</li></ul></div>
     </div>
 
     <div style="margin-top:40px; padding:16px; background:#f1f5f9; border-radius:8px; font-size:0.8rem; color:#64748b; text-align:center;">
-        PromptOps Phase 6.3 Comparative Analysis Engine • Audited on 450 Verified Case Inferences • Zero External CDN Dependencies
+        PromptOps Phase 6.3.1 Audited Comparative Report • 450 Verified Case Inferences • Zero External CDN Dependencies
     </div>
 </div>
 </body>

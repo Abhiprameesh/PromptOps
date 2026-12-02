@@ -3,24 +3,54 @@
     "total_inferences": 150,
     "successful_inferences": 150,
     "failed_inferences": 0,
+    "valid_json_responses": 150,
     "invalid_json_responses": 0,
+    "markdown_fenced_responses": 150,
+    "valid_taxonomy_predictions": 150,
+    "unsupported_category_predictions": 0,
+    "unsupported_priority_predictions": 0,
+    "valid_summary_count": 150,
+    "correct_composite_classifications": 48,
     "success_rate_pct": 100.0,
-    "invalid_json_rate_pct": 0.0
+    "valid_json_rate_pct": 100.0,
+    "invalid_json_rate_pct": 0.0,
+    "valid_taxonomy_rate_pct": 100.0,
+    "composite_classification_accuracy_pct": 32.0
   },
   "mistral:latest": {
     "total_inferences": 150,
     "successful_inferences": 150,
     "failed_inferences": 0,
+    "valid_json_responses": 150,
     "invalid_json_responses": 0,
+    "markdown_fenced_responses": 0,
+    "valid_taxonomy_predictions": 150,
+    "unsupported_category_predictions": 0,
+    "unsupported_priority_predictions": 0,
+    "valid_summary_count": 150,
+    "correct_composite_classifications": 36,
     "success_rate_pct": 100.0,
-    "invalid_json_rate_pct": 0.0
+    "valid_json_rate_pct": 100.0,
+    "invalid_json_rate_pct": 0.0,
+    "valid_taxonomy_rate_pct": 100.0,
+    "composite_classification_accuracy_pct": 24.0
   },
   "llama3:latest": {
     "total_inferences": 150,
     "successful_inferences": 150,
     "failed_inferences": 0,
+    "valid_json_responses": 150,
     "invalid_json_responses": 0,
+    "markdown_fenced_responses": 0,
+    "valid_taxonomy_predictions": 150,
+    "unsupported_category_predictions": 0,
+    "unsupported_priority_predictions": 0,
+    "valid_summary_count": 150,
+    "correct_composite_classifications": 39,
     "success_rate_pct": 100.0,
-    "invalid_json_rate_pct": 0.0
+    "valid_json_rate_pct": 100.0,
+    "invalid_json_rate_pct": 0.0,
+    "valid_taxonomy_rate_pct": 100.0,
+    "composite_classification_accuracy_pct": 26.0
   }
 }
