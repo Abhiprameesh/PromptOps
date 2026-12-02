@@ -179,15 +179,45 @@ This serializes real Ollama benchmark jobs so a single local GPU/CPU Ollama serv
 ### Self-Hosted Runner Setup & Environment Requirements
 
 > [!NOTE]
-> Live GitHub Actions execution requires registering a self-hosted runner on the target machine; workflows cannot be executed live purely from offline local files without a runner online.
+> Live GitHub Actions execution requires registering an online `self-hosted` runner connected to GitHub; never register tokens or run external fork PRs on the self-hosted runner.
 
-1. **Register a GitHub Actions runner** in Repository Settings -> Actions -> Runners -> New self-hosted runner (`self-hosted` label; Linux x64/ARM64 or Windows with Git Bash available on `PATH`).
-2. **Install Python 3.12** (or let `actions/setup-python@v5` install toolcache Python if allowed) and **Ollama**.
-3. **Pull the pinned baseline model matching the strict baseline digest:**
-   - Model: `gemma3:4b`
-   - Pinned strict baseline: [gemma3_4b_prompt_v1_strict.json](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/baselines/v2/gemma3_4b_prompt_v1_strict.json)
-   - Required `model_digest`: `a2af6cc3eb7fa8be8504abaf9b04e88f17a119ec3f04a3addf55f92841195f5a`
-4. **Optional repository variables:** Set `OLLAMA_HOST` under Settings -> Secrets and variables -> Actions -> Variables if Ollama runs outside `http://localhost:11434`.
+1. **Workflow Runner Labels & OS Compatibility Check:**
+   - [pr-validation.yml](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/.github/workflows/pr-validation.yml) targets `runs-on: ubuntu-latest` (GitHub-hosted only).
+   - [prompt-regression.yml](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/.github/workflows/prompt-regression.yml) targets `runs-on: self-hosted` (relying solely on the built-in `self-hosted` label, with no OS constraint label).
+   - Both **Linux** (`ubuntu` / Debian) and **Windows** (`Windows 11` / Server) hosts are compatible **provided Git for Windows (`bash.exe`) is available on the system `PATH` on Windows**, because evaluation and summary steps specify `shell: bash`.
+
+2. **Repository Runner Registration:**
+   - In GitHub: **Repository Settings -> Actions -> Runners -> New self-hosted runner**, select your host OS/architecture (`Windows x64` or `Linux x64`), extract the official `actions-runner` archive into a non-privileged local folder (e.g., `C:\actions-runner` or `~/actions-runner`), and configure with the ephemeral registration token from the GitHub UI (accept default `self-hosted` label; optionally add a secondary label if dedicating multiple machines later).
+
+3. **Python 3.12, Virtual Environment & Dependencies:**
+   - Workflow steps configure `actions/setup-python@v5` with `python-version: "3.12"` and `pip install -r requirements.txt`.
+   - Ensure Python `3.12` is installed locally (either in the runner's `AGENT_TOOLSDIRECTORY` or system `PATH`), verify clean dependency installation (`python -m pip install -r requirements.txt`), and optionally verify locally in a project `.venv`:
+     ```powershell
+     py -3.12 -m venv .venv
+     .\.venv\Scripts\python -m pip install -r requirements.txt
+     ```
+
+4. **Ollama Installation, Startup & Model Digest Verification:**
+   - Install Ollama (`ollama` CLI / desktop daemon) on the runner host and ensure `ollama serve` starts automatically for the OS service account running the GitHub Actions runner.
+   - Pull `gemma3:4b` (`ollama pull gemma3:4b`) and verify its live digest matches [gemma3_4b_prompt_v1_strict.json](file:///c:/ALLMLPROJ/MAINMLPROJS/PromptOps/baselines/v2/gemma3_4b_prompt_v1_strict.json) (`a2af6cc3eb7fa8be8504abaf9b04e88f17a119ec3f04a3addf55f92841195f5a`):
+     ```powershell
+     $env:PYTHONPATH="."; .\.venv\Scripts\python scripts/ci_workflow_checks.py check-ollama-digest `
+       --model gemma3:4b `
+       --expected-digest a2af6cc3eb7fa8be8504abaf9b04e88f17a119ec3f04a3addf55f92841195f5a
+     ```
+
+5. **Environment Variables & Repository Configuration:**
+   - Default workflow environment: `OLLAMA_HOST` falls back to `http://localhost:11434`, `PYTHONPATH="."`, `PYTHONUNBUFFERED="1"`.
+   - If Ollama listens on a non-default URL/port, add a repository Actions Variable `OLLAMA_HOST` under **Settings -> Secrets and variables -> Actions -> Variables**.
+
+6. **Service Startup, Restart & Online Verification:**
+   - **Windows:** Configure the runner service during setup (`.\config.cmd ... --runasservice`) or start manually via `.\run.cmd`. Ensure Ollama runs in a session/service reachable on `http://localhost:11434` by the runner service account (`NetworkService` or dedicated user). Restart both services after driver/CUDA/Windows updates.
+   - **Linux:** Install and start as a systemd service (`sudo ./svc.sh install && sudo ./svc.sh start`, status via `sudo ./svc.sh status`, restart via `sudo ./svc.sh restart`).
+   - **Verify online status:** Confirm the runner appears green as **Idle** under **Repository Settings -> Actions -> Runners** before dispatching `prompt-regression.yml`.
+
+7. **Safe Runner Removal & Re-Registration:**
+   - Stop the runner service first (`sudo ./svc.sh stop` / `sudo ./svc.sh uninstall` on Linux, or stop/uninstall Windows runner service).
+   - Generate a fresh **Remove runner** token under **Repository Settings -> Actions -> Runners -> ... -> Remove** and run `./config.sh remove --token <REMOVE_TOKEN>` (or `.\config.cmd remove --token <REMOVE_TOKEN>` on Windows) before re-registering or retiring the host.
 
 ### Triggering Manual Regression Runs (`workflow_dispatch`)
 

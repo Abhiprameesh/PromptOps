@@ -535,6 +535,135 @@ class TestRegressionDetectorV2(unittest.TestCase):
         self.assertEqual(res_missing.returncode, 2)
         self.assertIn("REGRESSION DETECTION ERROR", res_missing.stdout)
 
+    def test_ignore_latency_status_exclusion_and_transparency(self):
+        """Verify ignore_latency=True excludes latency from status/severity/gate while retaining values."""
+        thresholds = RegressionThresholds(
+            latency_increase_warning_pct=20.0,
+            latency_increase_critical_pct=50.0,
+        )
+
+        def _make_run(run_id: int, acc: float, latency_ms: float):
+            row = [None] * 16
+            row[0], row[1], row[2], row[3] = run_id, f"2026-12-0{run_id}", "v1", "gemma3:4b"
+            row[7], row[8], row[9], row[10] = acc, acc, acc, acc
+            row[11] = latency_ms
+            return tuple(row)
+
+        base = _make_run(1, 50.0, 200.0)
+
+        # 1. Identical quality + improved latency + ignore_latency=True -> UNCHANGED
+        cand_faster = _make_run(2, 50.0, 100.0)
+        rep_faster_ignored = RegressionDetector.compare(base, cand_faster, thresholds=thresholds, ignore_latency=True)
+        self.assertEqual(rep_faster_ignored["status"], "unchanged")
+        self.assertEqual(rep_faster_ignored["severity"], "none")
+        self.assertFalse(rep_faster_ignored["latency_included"])
+        self.assertEqual(rep_faster_ignored["improved_metrics"], [])
+        lat_faster = rep_faster_ignored["metrics_comparison"]["avg_latency_ms"]
+        self.assertEqual(lat_faster["previous"], 200.0)
+        self.assertEqual(lat_faster["current"], 100.0)
+        self.assertEqual(lat_faster["delta"], -100.0)
+        self.assertEqual(lat_faster["pct_change"], -50.0)
+        self.assertEqual(lat_faster["status"], "ignored")
+        self.assertFalse(lat_faster["included_in_status"])
+
+        # 2. Identical quality + worsened latency (+200%) + ignore_latency=True -> UNCHANGED
+        cand_slower = _make_run(3, 50.0, 600.0)
+        rep_slower_ignored = RegressionDetector.compare(base, cand_slower, thresholds=thresholds, ignore_latency=True)
+        self.assertEqual(rep_slower_ignored["status"], "unchanged")
+        self.assertEqual(rep_slower_ignored["severity"], "none")
+        self.assertEqual(rep_slower_ignored["degraded_metrics"], [])
+        self.assertEqual(rep_slower_ignored["metrics_comparison"]["avg_latency_ms"]["delta"], 400.0)
+        self.assertEqual(rep_slower_ignored["metrics_comparison"]["avg_latency_ms"]["status"], "ignored")
+
+        # 3. Quality improved + worsened latency + ignore_latency=True -> IMPROVED (from quality only)
+        cand_qual_up_slower = _make_run(4, 65.0, 600.0)
+        rep_qual_up = RegressionDetector.compare(base, cand_qual_up_slower, thresholds=thresholds, ignore_latency=True)
+        self.assertEqual(rep_qual_up["status"], "improved")
+        self.assertEqual(rep_qual_up["severity"], "none")
+        self.assertNotIn("avg_latency_ms", [m["metric"] for m in rep_qual_up["degraded_metrics"]])
+
+        # 4. Quality regressed + improved latency + ignore_latency=True -> REGRESSION CRITICAL
+        cand_qual_down_faster = _make_run(5, 30.0, 100.0)
+        rep_qual_down = RegressionDetector.compare(base, cand_qual_down_faster, thresholds=thresholds, ignore_latency=True)
+        self.assertEqual(rep_qual_down["status"], "regression")
+        self.assertEqual(rep_qual_down["severity"], "critical")
+        self.assertNotIn("avg_latency_ms", [m["metric"] for m in rep_qual_down["improved_metrics"]])
+
+        # 5. Existing behavior preserved when ignore_latency=False
+        rep_faster_included = RegressionDetector.compare(base, cand_faster, thresholds=thresholds, ignore_latency=False)
+        self.assertEqual(rep_faster_included["status"], "improved")
+        self.assertTrue(rep_faster_included["latency_included"])
+        self.assertEqual(rep_faster_included["metrics_comparison"]["avg_latency_ms"]["status"], "improved")
+
+        rep_slower_included = RegressionDetector.compare(base, cand_slower, thresholds=thresholds, ignore_latency=False)
+        self.assertEqual(rep_slower_included["status"], "regression")
+        self.assertEqual(rep_slower_included["severity"], "critical")
+        self.assertEqual(rep_slower_included["metrics_comparison"]["avg_latency_ms"]["status"], "critical")
+
+    def test_cli_ignore_latency_propagation_on_phase74_artifacts(self):
+        """Verify CLI --ignore-latency propagates to status aggregation on Experiment A & B artifacts."""
+        import json
+        import tempfile
+        from pathlib import Path
+
+        baseline = Path("baselines/v2/gemma3_4b_prompt_v1_strict.json")
+        exp_a = Path("reports/validation/phase7_4/exp_a_candidate.json")
+        exp_b = Path("reports/validation/phase7_4/exp_b_candidate.json")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            out_a = tmp / "a.json"
+            out_b = tmp / "b.json"
+
+            res_a = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "scripts.check_regression",
+                    "--baseline-file",
+                    str(baseline),
+                    "--candidate-file",
+                    str(exp_a),
+                    "--ignore-latency",
+                    "--strict",
+                    "--json-out",
+                    str(out_a),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_a.returncode, 0)
+            data_a = json.loads(out_a.read_text(encoding="utf-8"))
+            self.assertEqual(data_a["status"], "unchanged")
+            self.assertEqual(data_a["severity"], "none")
+            self.assertFalse(data_a["latency_included"])
+            self.assertEqual(data_a["metrics_comparison"]["avg_latency_ms"]["status"], "ignored")
+            self.assertIsNotNone(data_a["metrics_comparison"]["avg_latency_ms"]["delta"])
+
+            res_b = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "scripts.check_regression",
+                    "--baseline-file",
+                    str(baseline),
+                    "--candidate-file",
+                    str(exp_b),
+                    "--ignore-latency",
+                    "--strict",
+                    "--json-out",
+                    str(out_b),
+                ],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_b.returncode, 1)
+            data_b = json.loads(out_b.read_text(encoding="utf-8"))
+            self.assertEqual(data_b["status"], "regression")
+            self.assertEqual(data_b["severity"], "critical")
+            self.assertFalse(data_b["latency_included"])
+            self.assertEqual(data_b["metrics_comparison"]["avg_latency_ms"]["status"], "ignored")
+
 
 if __name__ == "__main__":
     unittest.main()

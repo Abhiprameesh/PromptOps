@@ -9,6 +9,4 @@ jinja2
 streamlit
 plotly
 httpx
-aiosqlite 
-streamlit
-plotly
+aiosqlite

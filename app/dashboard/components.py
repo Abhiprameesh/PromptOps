@@ -323,6 +323,8 @@ def render_regression_section(report: Dict[str, Any]):
                 if m_status == "improved"
                 else "⚪ Unchanged"
                 if m_status == "unchanged"
+                else "⚪ Ignored"
+                if m_status == "ignored"
                 else "⚪ N/A"
             )
 

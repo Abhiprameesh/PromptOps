@@ -161,6 +161,7 @@ def _render_markdown_summary(report: Dict[str, Any], gate_passed: bool, strict: 
         f"- **Baseline Run:** `#{report.get('previous_run')}` ({report.get('previous_timestamp')})",
         f"- **Candidate Run:** `#{report.get('current_run')}` ({report.get('current_timestamp')})",
         f"- **Model:** `{report.get('model')}` | **Prompt Version:** `{report.get('prompt_version')}`",
+        f"- **Latency Included in Gate/Status:** `{report.get('latency_included', True)}`",
     ]
 
     prov = report.get("provenance")
@@ -274,9 +275,6 @@ def main():
             thresholds.newly_failed_cases_critical = args.newly_failed_critical
         if args.newly_failed_warning is not None:
             thresholds.newly_failed_cases_warning = args.newly_failed_warning
-        if args.ignore_latency:
-            thresholds.latency_increase_warning_pct = 1_000_000_000.0
-            thresholds.latency_increase_critical_pct = 1_000_000_000.0
         thresholds.validate()
     except ValueError as e:
         print("=" * 75)
@@ -307,6 +305,7 @@ def main():
                 previous_cases=prev_cases_tuples,
                 current_cases=curr_cases_tuples,
                 thresholds=thresholds,
+                ignore_latency=args.ignore_latency,
             )
             report["provenance"] = {
                 **compat_info,
@@ -338,6 +337,7 @@ def main():
                 previous_run_id=args.previous_run,
                 current_run_id=args.current_run,
                 thresholds=thresholds,
+                ignore_latency=args.ignore_latency,
             )
             curr_id = report.get("current_run")
             if curr_id is not None and args.html_out is not None:
@@ -439,6 +439,8 @@ def main():
             if data["status"] == "improved"
             else "⚪ UNCHANGED"
             if data["status"] == "unchanged"
+            else "⚪ IGNORED"
+            if data["status"] == "ignored"
             else "⚪ N/A"
         )
 

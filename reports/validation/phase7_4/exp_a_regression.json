@@ -1,5 +1,5 @@
 {
-  "status": "improved",
+  "status": "unchanged",
   "difference": 0.0,
   "previous_accuracy": 32.0,
   "current_accuracy": 32.0,
@@ -15,50 +15,58 @@
       "previous": 32.0,
       "current": 32.0,
       "delta": 0.0,
-      "status": "unchanged"
+      "status": "unchanged",
+      "included_in_status": true
     },
     "category_accuracy": {
       "previous": 50.0,
       "current": 50.0,
       "delta": 0.0,
-      "status": "unchanged"
+      "status": "unchanged",
+      "included_in_status": true
     },
     "priority_accuracy": {
       "previous": 52.0,
       "current": 52.0,
       "delta": 0.0,
-      "status": "unchanged"
+      "status": "unchanged",
+      "included_in_status": true
     },
     "composite_accuracy": {
       "previous": 32.0,
       "current": 32.0,
       "delta": 0.0,
-      "status": "unchanged"
+      "status": "unchanged",
+      "included_in_status": true
     },
     "avg_latency_ms": {
       "previous": 214445.4,
       "current": 200481.84,
       "delta": -13963.56,
-      "status": "improved",
+      "status": "ignored",
+      "included_in_status": false,
       "pct_change": -6.51
     },
     "category_macro_f1": {
       "previous": 0.4813,
       "current": 0.4813,
       "delta": 0.0,
-      "status": "unchanged"
+      "status": "unchanged",
+      "included_in_status": true
     },
     "category_weighted_f1": {
       "previous": 0.474,
       "current": 0.474,
       "delta": 0.0,
-      "status": "unchanged"
+      "status": "unchanged",
+      "included_in_status": true
     },
     "priority_macro_f1": {
       "previous": 0.4505,
       "current": 0.4505,
       "delta": 0.0,
-      "status": "unchanged"
+      "status": "unchanged",
+      "included_in_status": true
     }
   },
   "case_analysis": {
@@ -196,16 +204,9 @@
     }
   },
   "degraded_metrics": [],
-  "improved_metrics": [
-    {
-      "metric": "avg_latency_ms",
-      "previous": 214445.4,
-      "current": 200481.84,
-      "delta": -13963.56
-    }
-  ],
+  "improved_metrics": [],
   "affected_cases": [],
-  "recommended_action": "APPROVED: Performance improved (+0.0% accuracy, 0 case(s) recovered). Safe to deploy.",
+  "recommended_action": "UNCHANGED: Performance metrics are consistent with baseline.",
   "thresholds": {
     "accuracy_drop_warning": 0.01,
     "accuracy_drop_critical": 5.0,
@@ -213,11 +214,13 @@
     "f1_drop_critical": 0.1,
     "class_f1_drop_warning": 0.05,
     "class_f1_drop_critical": 0.1,
-    "latency_increase_warning_pct": 1000000000.0,
-    "latency_increase_critical_pct": 1000000000.0,
+    "latency_increase_warning_pct": 20.0,
+    "latency_increase_critical_pct": 50.0,
     "newly_failed_cases_warning": 1,
     "newly_failed_cases_critical": 3
   },
+  "latency_included": false,
+  "ignore_latency": true,
   "provenance": {
     "compatible": true,
     "model": "gemma3:4b",

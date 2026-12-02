@@ -1,10 +1,11 @@
 import argparse
 import asyncio
+import json
 import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 
 from app.evaluation.provenance import (
     CompatibilityError,
@@ -255,6 +256,80 @@ def _write_github_output(values: Dict[str, str]) -> None:
     with open(gh_out, "a", encoding="utf-8") as f:
         for k, v in values.items():
             f.write(f"{k}={v}\n")
+
+
+def render_github_step_summary(
+    resolution: Dict[str, Any],
+    candidate_path: Optional[Path] = None,
+    regression_path: Optional[Path] = None,
+) -> str:
+    """
+    Build the Markdown summary for $GITHUB_STEP_SUMMARY directly from verified
+    evaluation and check_regression.py JSON schemas.
+    """
+    lines: List[str] = [
+        "## PromptOps CI Regression Report",
+        "",
+        f"- **Final Gate Status:** `{resolution['status']}` (`exit={resolution['exit_code']}`)",
+        f"- **Outcome Detail:** {resolution['reason']}",
+    ]
+
+    if candidate_path is not None and Path(candidate_path).is_file():
+        cand = json.loads(Path(candidate_path).read_text(encoding="utf-8"))
+        prov = cand["provenance"]
+        summ = cand["summary"]
+        lines.extend([
+            "",
+            "### Provenance & Execution",
+            f"- **Model:** `{prov['inference_config']['model']}`",
+            f"- **Model Digest:** `{prov['inference_config'].get('model_digest')}`",
+            f"- **Prompt:** `{prov['prompt']['path']}` (`{prov['prompt']['version']}`, `sha256={prov['prompt']['sha256']}`)",
+            f"- **Dataset:** `{prov['dataset']['path']}` (`{prov['dataset']['version']}`, `sha256={prov['dataset']['sha256']}`)",
+            f"- **Cases:** `{prov['completed_cases']}/{prov['expected_cases']}` (failed cases: `{summ['failed_cases']}`)",
+            f"- **Wall-Clock Duration:** `{prov['duration_sec']}s` (reported separately from queued `avg_latency_ms={summ['avg_latency_ms']:.2f}ms`; latency excluded from quality gate/status)",
+            "",
+            "### Candidate Summary Metrics",
+            f"- **Composite Accuracy:** `{summ['composite_accuracy']:.2f}%`",
+            f"- **Category Accuracy:** `{summ['category_accuracy']:.2f}%`",
+            f"- **Priority Accuracy:** `{summ['priority_accuracy']:.2f}%`",
+        ])
+
+    if regression_path is not None and Path(regression_path).is_file():
+        reg = json.loads(Path(regression_path).read_text(encoding="utf-8"))
+        reg_prov = reg.get("provenance") or {}
+        lines.extend([
+            "",
+            "### Regression Comparison",
+            f"- **Status:** `{reg.get('status')}` (severity=`{reg.get('severity')}`, gate_outcome=`{reg.get('gate_outcome')}`, latency_included=`{reg.get('latency_included')}`)",
+            f"- **Comparison Confidence:** `{reg_prov.get('comparison_confidence', 'unknown')}` (digest_verified=`{reg_prov.get('model_digest_verified')}`)",
+            f"- **Baseline ID:** `{reg_prov.get('baseline_id')}`",
+            f"- **Recommended Action:** {reg.get('recommended_action')}",
+        ])
+        metrics_comp = reg.get("metrics_comparison") or {}
+        table_rows = []
+        for key, label, suffix in (
+            ("composite_accuracy", "Composite Accuracy", "%"),
+            ("category_accuracy", "Category Accuracy", "%"),
+            ("priority_accuracy", "Priority Accuracy", "%"),
+            ("avg_latency_ms", "Avg Latency (Excluded)", " ms"),
+        ):
+            m = metrics_comp.get(key)
+            if not m or m.get("previous") is None or m.get("current") is None:
+                continue
+            delta_val = m.get("delta")
+            delta_str = f"{delta_val:+.2f}{suffix}" if delta_val is not None else "N/A"
+            table_rows.append(
+                f"| {label} | {m['previous']:.2f}{suffix} | {m['current']:.2f}{suffix} | {delta_str} | `{str(m.get('status', '')).upper()}` |"
+            )
+        if table_rows:
+            lines.extend([
+                "",
+                "| Metric | Baseline | Candidate | Delta | Metric Status |",
+                "|---|---:|---:|---:|---|",
+                *table_rows,
+            ])
+
+    return "\n".join(lines) + "\n"
 
 
 def main() -> int:

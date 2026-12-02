@@ -23,6 +23,7 @@ from app.evaluation.provenance import (
 from app.evaluation.results import CaseResult, EvaluationResult
 from app.llm.client import OllamaClient
 from scripts.ci_workflow_checks import (
+    render_github_step_summary,
     resolve_workflow_exit_code,
     validate_prompt_path_within_dir,
     verify_ollama_live_digest,
@@ -483,3 +484,27 @@ class TestGitHubWorkflowsAndSecurityHardening(unittest.TestCase):
         self.assertEqual(artifact.provenance.field_evidence["model_digest"], "captured_contemporaneously")
         self.assertEqual(artifact.provenance.field_evidence["environment"], "captured_contemporaneously")
         self.assertEqual(artifact.provenance.field_evidence["warmup"], "captured_contemporaneously")
+
+    def test_render_github_step_summary_uses_verified_regression_schema(self):
+        cand_a = Path("reports/validation/phase7_4/exp_a_candidate.json")
+        reg_a = Path("reports/validation/phase7_4/exp_a_regression.json")
+        res_ok = resolve_workflow_exit_code(True, True, 0, True, 0)
+        summary_a = render_github_step_summary(res_ok, candidate_path=cand_a, regression_path=reg_a)
+
+        self.assertIn("`PASSED` (`exit=0`)", summary_a)
+        self.assertIn("Status:** `unchanged` (severity=`none`, gate_outcome=`passed`, latency_included=`False`)", summary_a)
+        self.assertIn("`strict` (digest_verified=`True`)", summary_a)
+        self.assertIn("`v2_gemma3_4b_prompt_v1_phase7_strict_run1`", summary_a)
+        self.assertIn("| Composite Accuracy | 32.00% | 32.00% | +0.00% | `UNCHANGED` |", summary_a)
+        self.assertIn("| Avg Latency (Excluded) | 214445.40 ms | 200481.84 ms | -13963.56 ms | `IGNORED` |", summary_a)
+        self.assertNotIn("`None`", summary_a)
+
+        cand_b = Path("reports/validation/phase7_4/exp_b_candidate.json")
+        reg_b = Path("reports/validation/phase7_4/exp_b_regression.json")
+        res_fail = resolve_workflow_exit_code(True, True, 0, True, 1)
+        summary_b = render_github_step_summary(res_fail, candidate_path=cand_b, regression_path=reg_b)
+
+        self.assertIn("`REGRESSION_DETECTED` (`exit=1`)", summary_b)
+        self.assertIn("Status:** `regression` (severity=`critical`, gate_outcome=`failed_critical`, latency_included=`False`)", summary_b)
+        self.assertIn("| Composite Accuracy | 32.00% | 6.00% | -26.00% | `CRITICAL` |", summary_b)
+        self.assertNotIn("`None`", summary_b)

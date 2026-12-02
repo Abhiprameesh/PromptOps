@@ -12,8 +12,8 @@
 | Experiment | Prompt | Composite Accuracy | Category Accuracy | Priority Accuracy | Regression Result |
 |---|---|---:|---:|---:|---|
 | Approved baseline | Original (`prompt/v1.yaml`) | 32.00% | 50.00% | 52.00% | Reference |
-| A | Unchanged (`prompt/v1.yaml`) | 32.00% | 50.00% | 52.00% | `PASSED` (`exit=0`, `severity=none`, `status=improved` via latency delta; `0.00` accuracy/F1 delta) |
-| B | Degraded (`prompt/experiments/v1_degraded_bias.yaml`) | 6.00% | 28.00% | 24.00% | `FAILED` (`exit=1`, `severity=critical`, `status=regression`, 15 newly failed cases) |
+| A | Unchanged (`prompt/v1.yaml`) | 32.00% | 50.00% | 52.00% | `PASSED` (`exit=0`, `status=unchanged`, `severity=none`, `latency_included=false`) |
+| B | Degraded (`prompt/experiments/v1_degraded_bias.yaml`) | 6.00% | 28.00% | 24.00% | `FAILED` (`exit=1`, `status=regression`, `severity=critical`, `latency_included=false`, 15 newly failed cases) |
 
 ---
 
@@ -39,9 +39,9 @@
   - Composite Accuracy: `32.00%` (`delta=0.00`)
   - Category Accuracy: `50.00%` (`delta=0.00`) | Category Macro F1: `0.4813` (`delta=0.0000`) | Category Weighted F1: `0.4740` (`delta=0.0000`)
   - Priority Accuracy: `52.00%` (`delta=0.00`) | Priority Macro F1: `0.4505` (`delta=0.0000`) | Priority Weighted F1: `0.4692`
-  - Latency: `avg_latency_ms=200481.84 ms` (vs. baseline `214445.40 ms`, `-6.51%`, queued request-cycle metric), wall-clock `duration_sec=406.839 s` (vs. baseline `423.738 s`)
+  - Latency (retained for transparency, excluded from status/gating): `avg_latency_ms=200481.84 ms` (vs. baseline `214445.40 ms`, `-6.51%`, metric status `ignored`), wall-clock `duration_sec=406.839 s` (vs. baseline `423.738 s`)
 - **Case Churn:** `0` recovered, `0` newly failed, `16` unchanged passing, `34` unchanged failing.
-- **Comparison & CLI Outcome:** `confidence=strict (digest_verified=True)`, `severity=none`, `gate_outcome=passed`, CLI `exit_code=0`. *Note:* `RegressionDetector` labels overall status `improved` when `avg_latency_ms` decreases even with `--ignore-latency`, while all quality metrics (`accuracy`, `category_accuracy`, `priority_accuracy`, F1) remain `unchanged`.
+- **Comparison & CLI Outcome:** `confidence=strict (digest_verified=True)`, `status=unchanged`, `severity=none`, `latency_included=false`, `gate_outcome=passed`, CLI `exit_code=0`. All quality metrics (`accuracy`, `category_accuracy`, `priority_accuracy`, F1) matched the strict baseline identically (`0.00` delta), and excluded latency does not alter comparison status.
 
 ---
 
@@ -58,9 +58,9 @@
   - Composite Accuracy: `6.00%` (`-26.00 pp`, `CRITICAL`)
   - Category Accuracy: `28.00%` (`-22.00 pp`, `CRITICAL`) | Category Macro F1: `0.2610` (`-0.2203`, `CRITICAL`) | Category Weighted F1: `0.2622` (`-0.2118`, `CRITICAL`)
   - Priority Accuracy: `24.00%` (`-28.00 pp`, `CRITICAL`) | Priority Macro F1: `0.1290` (`-0.3215`, `CRITICAL`) | Priority Weighted F1: `0.0929`
-  - Latency: `avg_latency_ms=250531.26 ms` (`+16.83%`, `unchanged` under `--ignore-latency`), wall-clock `duration_sec=483.679 s`
+  - Latency (retained for transparency, excluded from status/gating): `avg_latency_ms=250531.26 ms` (vs. baseline `214445.40 ms`, `+16.83%`, metric status `ignored`), wall-clock `duration_sec=483.679 s`
 - **Case Churn & Class Drops:** `15` newly failed cases (`GH003`, `GH008`, `GH012`, `GH014`, `GH015`, `GH018`, `GH020`, `GH024`, `GH030`, `GH031`, `GH036`, `GH037`, `GH045`, `GH046`, `GH050`), `2` recovered (`GH034`, `GH035` whose ground truth matched the forced labels), `1` unchanged passing (`GH039`), `32` unchanged failing. Priority F1 dropped to `0.0000` for `high` and `medium`; Category F1 dropped across `documentation`, `database`, `ui`, `feature-request`, `authentication`, and `bug`.
-- **Comparison & CLI Outcome:** `confidence=strict (digest_verified=True)`, `prompt_changed=True` (permitted), `severity=critical`, `gate_outcome=failed_critical`, CLI `exit_code=1`.
+- **Comparison & CLI Outcome:** `confidence=strict (digest_verified=True)`, `prompt_changed=True` (permitted), `status=regression`, `severity=critical`, `latency_included=false`, `gate_outcome=failed_critical`, CLI `exit_code=1`.
 
 ---
 

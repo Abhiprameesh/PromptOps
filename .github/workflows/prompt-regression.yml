@@ -82,6 +82,7 @@ jobs:
         shell: bash
         run: |
           set +e
+          rm -f "$CANDIDATE_JSON" "$REGRESSION_JSON" "$REGRESSION_MD" "$REGRESSION_HTML" "$EVAL_DB_PATH"
           mkdir -p tmp reports/ci
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
@@ -250,10 +251,9 @@ jobs:
           GATE_EXIT: "${{ steps.regression_gate.outputs.gate_exit }}"
         run: |
           python - <<'PY'
-          import json
           import os
           from pathlib import Path
-          from scripts.ci_workflow_checks import resolve_workflow_exit_code
+          from scripts.ci_workflow_checks import render_github_step_summary, resolve_workflow_exit_code
 
           summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
           eval_exit_raw = os.environ.get("EVAL_EXIT", "").strip()
@@ -266,59 +266,13 @@ jobs:
               post_verify_ok=(os.environ.get("POST_OUTCOME") == "success"),
               gate_exit=int(gate_exit_raw) if gate_exit_raw.lstrip("-").isdigit() else None,
           )
-
-          lines = [
-              "## PromptOps CI Regression Report",
-              "",
-              f"- **Final Gate Status:** `{resolution['status']}` (`exit={resolution['exit_code']}`)",
-              f"- **Outcome Detail:** {resolution['reason']}",
-          ]
-
-          cand_file = Path(os.environ["CANDIDATE_JSON"])
-          if cand_file.is_file():
-              cand = json.loads(cand_file.read_text(encoding="utf-8"))
-              prov = cand["provenance"]
-              summ = cand["summary"]
-              lines.extend([
-                  "",
-                  "### Provenance & Execution",
-                  f"- **Model:** `{prov['inference_config']['model']}`",
-                  f"- **Model Digest:** `{prov['inference_config'].get('model_digest')}`",
-                  f"- **Prompt:** `{prov['prompt']['path']}` (`{prov['prompt']['version']}`, `sha256={prov['prompt']['sha256']}`)",
-                  f"- **Dataset:** `{prov['dataset']['path']}` (`{prov['dataset']['version']}`, `sha256={prov['dataset']['sha256']}`)",
-                  f"- **Cases:** `{prov['completed_cases']}/{prov['expected_cases']}` (failed cases: `{summ['failed_cases']}`)",
-                  f"- **Wall-Clock Duration:** `{prov['duration_sec']}s` (reported separately from queued `avg_latency_ms={summ['avg_latency_ms']:.2f}ms`; `--ignore-latency` enabled)",
-                  "",
-                  "### Candidate Summary Metrics",
-                  f"- **Composite Accuracy:** `{summ['composite_accuracy']:.2f}%`",
-                  f"- **Category Accuracy:** `{summ['category_accuracy']:.2f}%`",
-                  f"- **Priority Accuracy:** `{summ['priority_accuracy']:.2f}%`",
-              ])
-
-          reg_file = Path(os.environ["REGRESSION_JSON"])
-          if reg_file.is_file():
-              reg = json.loads(reg_file.read_text(encoding="utf-8"))
-              lines.extend([
-                  "",
-                  "### Regression Comparison",
-                  f"- **Status:** `{reg.get('status')}` (severity=`{reg.get('max_severity')}`, gate_passed=`{reg.get('gate_passed')}`)",
-                  f"- **Comparison Confidence:** `{reg.get('comparison_confidence')}` (digest_verified=`{reg.get('model_digest_verified')}`)",
-                  f"- **Baseline ID:** `{reg.get('baseline_id')}`",
-                  f"- **Summary:** {reg.get('summary')}",
-              ])
-              metrics = reg.get("metrics") or {}
-              if metrics:
-                  lines.extend([
-                      "",
-                      "| Metric | Baseline | Candidate | Delta |",
-                      "|---|---:|---:|---:|",
-                      f"| Composite Accuracy | {metrics['baseline_composite_accuracy']:.2f}% | {metrics['candidate_composite_accuracy']:.2f}% | {metrics['composite_delta']:+.2f} pp |",
-                      f"| Category Accuracy | {metrics['baseline_category_accuracy']:.2f}% | {metrics['candidate_category_accuracy']:.2f}% | {metrics['category_delta']:+.2f} pp |",
-                      f"| Priority Accuracy | {metrics['baseline_priority_accuracy']:.2f}% | {metrics['candidate_priority_accuracy']:.2f}% | {metrics['priority_delta']:+.2f} pp |",
-                  ])
-
+          rendered = render_github_step_summary(
+              resolution=resolution,
+              candidate_path=Path(os.environ["CANDIDATE_JSON"]),
+              regression_path=Path(os.environ["REGRESSION_JSON"]),
+          )
           with open(summary_path, "a", encoding="utf-8") as f:
-              f.write("\n".join(lines) + "\n")
+              f.write(rendered)
           PY
 
       - name: Upload CI evaluation and regression artifacts

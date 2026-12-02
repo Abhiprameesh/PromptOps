@@ -169,6 +169,7 @@ class RegressionDetector:
         previous_run_id: Optional[int] = None,
         current_run_id: Optional[int] = None,
         thresholds: Optional[RegressionThresholds] = None,
+        ignore_latency: bool = False,
     ) -> Dict[str, Any]:
         """
         Loads runs and cases from the database and performs comprehensive V2 regression analysis.
@@ -218,6 +219,7 @@ class RegressionDetector:
             previous_cases=prev_cases,
             current_cases=curr_cases,
             thresholds=thresholds,
+            ignore_latency=ignore_latency,
         )
 
     @classmethod
@@ -228,6 +230,7 @@ class RegressionDetector:
         previous_cases: Optional[List[Any]] = None,
         current_cases: Optional[List[Any]] = None,
         thresholds: Optional[RegressionThresholds] = None,
+        ignore_latency: bool = False,
     ) -> Dict[str, Any]:
         """
         Compares two runs across multi-field accuracies, F1 metrics, latency,
@@ -269,6 +272,7 @@ class RegressionDetector:
             warning_delta: float = 0.01,
             critical_delta: float = 5.0,
             is_percentage: bool = False,
+            include_in_status: bool = True,
         ):
             if prev_val is None or curr_val is None:
                 metrics_comp[name] = {
@@ -276,6 +280,7 @@ class RegressionDetector:
                     "current": curr_val,
                     "delta": None,
                     "status": "unavailable",
+                    "included_in_status": include_in_status,
                 }
                 return
 
@@ -285,6 +290,20 @@ class RegressionDetector:
                 if prev_val > 0
                 else 0.0
             )
+
+            if not include_in_status:
+                # Retain full numerical values for transparency while excluding from status & gate decisions.
+                metric_entry = {
+                    "previous": prev_val,
+                    "current": curr_val,
+                    "delta": delta,
+                    "status": "ignored",
+                    "included_in_status": False,
+                }
+                if is_percentage:
+                    metric_entry["pct_change"] = pct_change
+                metrics_comp[name] = metric_entry
+                return
 
             is_degraded = False
             is_critical = False
@@ -328,6 +347,7 @@ class RegressionDetector:
                 "current": curr_val,
                 "delta": delta,
                 "status": status,
+                "included_in_status": True,
             }
             if is_percentage:
                 metric_entry["pct_change"] = pct_change
@@ -406,6 +426,7 @@ class RegressionDetector:
             warning_delta=thresholds.latency_increase_warning_pct,
             critical_delta=thresholds.latency_increase_critical_pct,
             is_percentage=True,
+            include_in_status=not ignore_latency,
         )
 
         # F1 Metrics extraction (decimal differences on [0.0, 1.0])
@@ -703,4 +724,6 @@ class RegressionDetector:
             "affected_cases": affected_cases,
             "recommended_action": action,
             "thresholds": thresholds.__dict__,
+            "latency_included": not ignore_latency,
+            "ignore_latency": ignore_latency,
         }
