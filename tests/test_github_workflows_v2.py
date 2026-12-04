@@ -1,5 +1,8 @@
 import asyncio
 import json
+import os
+import subprocess
+import sys
 import shutil
 import tempfile
 import unittest
@@ -164,6 +167,87 @@ class TestGitHubWorkflowsAndSecurityHardening(unittest.TestCase):
         self.assertEqual(len(upload_steps), 1)
         self.assertEqual(upload_steps[0].get("if"), "always()")
         self.assertEqual(upload_steps[0]["with"].get("retention-days"), 30)
+
+    def test_diagnostic_helpers_work_without_project_dependencies(self):
+        code = r"""
+import builtins
+original_import = builtins.__import__
+def blocked(name, *args, **kwargs):
+    if name == "app" or name.startswith("app.") or name == "ollama":
+        raise AssertionError("project dependency imported: " + name)
+    return original_import(name, *args, **kwargs)
+builtins.__import__ = blocked
+from scripts.ci_workflow_checks import render_github_step_summary, resolve_workflow_exit_code
+resolution = resolve_workflow_exit_code(False, False, None, False, None)
+assert resolution["exit_code"] == 2
+assert "INFRASTRUCTURE_OR_COMPATIBILITY_ERROR" in render_github_step_summary(resolution)
+"""
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(Path.cwd())
+        result = subprocess.run(
+            [sys.executable, "-S", "-c", code],
+            cwd=Path.cwd(), env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_exit_code_resolution_without_project_dependencies(self):
+        code = r"""
+import builtins
+original_import = builtins.__import__
+def blocked(name, *args, **kwargs):
+    if name == "app" or name.startswith("app.") or name == "ollama":
+        raise AssertionError("project dependency imported: " + name)
+    return original_import(name, *args, **kwargs)
+builtins.__import__ = blocked
+from scripts.ci_workflow_checks import resolve_workflow_exit_code
+assert resolve_workflow_exit_code(False, False, None, False, None)["exit_code"] == 2
+assert resolve_workflow_exit_code(True, True, 0, True, 0)["exit_code"] == 0
+assert resolve_workflow_exit_code(True, True, 0, True, 1)["exit_code"] == 1
+assert resolve_workflow_exit_code(True, True, 1, False, None)["exit_code"] == 2
+"""
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(Path.cwd())
+        result = subprocess.run(
+            [sys.executable, "-S", "-c", code],
+            cwd=Path.cwd(), env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_self_hosted_workflow_uses_explicit_ci_venv_interpreter(self):
+        workflow = _load_workflow(REGRESSION_WORKFLOW_PATH)
+        job = workflow["jobs"]["prompt-regression"]
+        self.assertEqual(job["env"]["CI_PYTHON"], "./.ci_venv/Scripts/python.exe")
+        raw_text = REGRESSION_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertNotIn("py -3.12", raw_text)
+        self.assertNotIn("python scripts/", raw_text)
+        self.assertNotIn("python - <<", raw_text)
+        self.assertGreaterEqual(raw_text.count('"$CI_PYTHON"'), 7)
+        self.assertNotRegex(raw_text, r"(?m)^\s*(?:python(?:\.exe)?|py)(?:\s|$)")
+        self.assertIn("exit 2", raw_text)
+        for step in job["steps"]:
+            if step.get("if") == "always()" and "ci_workflow_diagnostics.ps1" in step.get("run", ""):
+                self.assertEqual(step.get("shell"), "powershell")
+        self.assertIn("$env:LOCALAPPDATA", raw_text)
+        self.assertIn("--version", raw_text)
+        self.assertIn("GITHUB_PATH", raw_text)
+        self.assertIn("Remove-Item -LiteralPath $venvPath", raw_text)
+        self.assertIn("CI_VENV_CLEANED=true", raw_text)
+
+    def test_diagnostic_selector_has_no_bare_python_or_py_fallback(self):
+        diagnostic_path = Path("scripts/ci_workflow_diagnostics.ps1")
+        content = diagnostic_path.read_text(encoding="utf-8")
+        self.assertLess(content.index("$venvPython"), content.index("$bootstrapPython"))
+        self.assertIn('BOOTSTRAP_PYTHON_VERIFIED -eq "true"', content)
+        self.assertIn('CI_VENV_CLEANED -eq "true"', content)
+        self.assertIn("--version", content)
+        self.assertNotIn("py -", content)
+        self.assertNotRegex(content, r"(?m)^\s*python(?:\.exe)?\s")
+        self.assertIn("Write-NativeInfrastructureSummary", content)
+
+    def test_both_workflows_parse_as_yaml(self):
+        for path in (PR_WORKFLOW_PATH, REGRESSION_WORKFLOW_PATH):
+            with self.subTest(path=path):
+                self.assertIsInstance(_load_workflow(path), dict)
 
     def test_invalid_prompt_paths_rejected_without_fallback(self):
         repo_root = self.temp_dir / "repo"

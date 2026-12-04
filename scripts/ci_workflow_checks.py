@@ -7,15 +7,6 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from app.evaluation.provenance import (
-    CompatibilityError,
-    ProvenanceValidationError,
-    load_and_validate_artifact,
-    validate_dataset_file,
-    validate_prompt_file,
-)
-from app.llm.client import OllamaClient
-
 WINDOWS_DRIVE_RE = re.compile(r"^[A-Za-z]:")
 
 
@@ -28,6 +19,8 @@ def validate_prompt_path_within_dir(
     inside the repository's `prompt/` directory without path traversal or fallback.
     Returns the canonical repository-relative POSIX path (e.g. 'prompt/v1.yaml').
     """
+    from app.evaluation.provenance import ProvenanceValidationError
+
     if prompt_input is None or not isinstance(prompt_input, str):
         raise ProvenanceValidationError("Prompt path must be a non-empty string.")
 
@@ -90,6 +83,14 @@ def verify_preflight_compatibility(
     Enforce mandatory pre-inference validation and baseline compatibility checks before
     running any Ollama inference. Prompt SHA-256 differences remain explicitly allowed.
     """
+    from app.evaluation.provenance import (
+        CompatibilityError,
+        ProvenanceValidationError,
+        load_and_validate_artifact,
+        validate_dataset_file,
+        validate_prompt_file,
+    )
+
     if timeout_sec <= 0 or timeout_sec > 3600:
         raise ProvenanceValidationError(
             f"Invalid timeout_sec={timeout_sec}: must be > 0 and <= 3600 seconds."
@@ -156,10 +157,16 @@ async def verify_ollama_live_digest(
     model: str,
     expected_digest: str,
     ollama_host: Optional[str] = None,
-    client: Optional[OllamaClient] = None,
+    client: Optional[Any] = None,
 ) -> str:
     """Verify Ollama availability, installed model, non-empty digest, and exact digest match."""
-    ollama = client if client is not None else OllamaClient(host=ollama_host)
+    from app.evaluation.provenance import CompatibilityError
+
+    if client is None:
+        from app.llm.client import OllamaClient
+
+        client = OllamaClient(host=ollama_host)
+    ollama = client
     health = await ollama.check_health(model=model)
     live_digest = (health.get("model_digest") or "").strip() or None
     if not health.get("available") or not health.get("model_installed") or not live_digest:
@@ -185,6 +192,8 @@ def verify_post_eval_candidate(
     Verify post-evaluation artifact consistency: exact prompt path/SHA, dataset SHA,
     and model digest parity with pre-inference & strict baseline provenance.
     """
+    from app.evaluation.provenance import CompatibilityError, load_and_validate_artifact
+
     baseline = load_and_validate_artifact(Path(baseline_path), expected_artifact_type="baseline")
     candidate = load_and_validate_artifact(Path(candidate_path), expected_artifact_type="evaluation")
     c_prov = candidate.provenance
@@ -359,6 +368,8 @@ def main() -> int:
     p_post.add_argument("--expected-digest", type=str, required=True)
 
     args = parser.parse_args()
+    from app.evaluation.provenance import CompatibilityError, ProvenanceValidationError
+
     try:
         if args.command == "preflight":
             info = verify_preflight_compatibility(

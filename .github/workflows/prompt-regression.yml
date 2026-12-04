@@ -60,22 +60,71 @@ jobs:
       REGRESSION_JSON: "reports/ci/regression_result.json"
       REGRESSION_MD: "reports/ci/regression_summary.md"
       REGRESSION_HTML: "reports/ci/regression_report.html"
+      CI_PYTHON: "./.ci_venv/Scripts/python.exe"
+      CI_VENV_CLEANED: "false"
+      BOOTSTRAP_PYTHON: ""
+      BOOTSTRAP_PYTHON_VERIFIED: "false"
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.12
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements.txt
-
-      - name: Install dependencies
+      - name: Provision verified Python 3.12 CI environment
+        shell: powershell
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          $venvPath = Join-Path $PWD ".ci_venv"
+          $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+          try {
+            [System.IO.File]::AppendAllText($env:GITHUB_ENV, "CI_VENV_CLEANED=false`n", $utf8NoBom)
+          } catch {
+            Write-Output "::error::Could not initialize CI venv lifecycle state: $_"
+            exit 2
+          }
+          if (Test-Path -LiteralPath $venvPath) {
+            try {
+              Remove-Item -LiteralPath $venvPath -Recurse -Force -ErrorAction Stop
+            } catch {
+              Write-Output "::error::Could not remove stale .ci_venv: $_"
+              exit 2
+            }
+          }
+          if (Test-Path -LiteralPath $venvPath) {
+            Write-Output "::error::Stale .ci_venv remains and cannot be safely reused."
+            exit 2
+          }
+          try {
+            [System.IO.File]::AppendAllText($env:GITHUB_ENV, "CI_VENV_CLEANED=true`n", $utf8NoBom)
+          } catch {
+            Write-Output "::error::Could not record clean CI venv state: $_"
+            exit 2
+          }
+
+          if (-not $env:LOCALAPPDATA) {
+            Write-Output "::error::LOCALAPPDATA is unavailable for the runner account."
+            exit 2
+          }
+          $bootstrapPython = Join-Path $env:LOCALAPPDATA "Programs\Python\Python312\python.exe"
+          if (-not (Test-Path -LiteralPath $bootstrapPython -PathType Leaf)) {
+            Write-Output "::error::Python bootstrap executable not found at $bootstrapPython"
+            exit 2
+          }
+          $bootstrapVersion = & $bootstrapPython --version 2>&1
+          if ($LASTEXITCODE -ne 0 -or ($bootstrapVersion -join " ") -notmatch "^Python 3\.12(?:\.\d+)?(?:\s|$)") {
+            Write-Output "::error::Expected Python 3.12 at $bootstrapPython; got '$($bootstrapVersion -join ' ')'."
+            exit 2
+          }
+
+          try {
+            [System.IO.File]::AppendAllText($env:GITHUB_ENV, "BOOTSTRAP_PYTHON=$bootstrapPython`nBOOTSTRAP_PYTHON_VERIFIED=true`n", $utf8NoBom)
+          } catch {
+            Write-Output "::error::Could not record the verified Python bootstrap: $_"
+            exit 2
+          }
+          & $bootstrapPython scripts/ci_python_provision.py --bootstrap $bootstrapPython --venv .ci_venv --requirements requirements.txt --github-path $env:GITHUB_PATH
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::Python venv provisioning or dependency verification failed (exit 2)."
+            exit 2
+          }
 
       - name: Validate prompt path, dataset hash, and strict baseline pre-flight
         id: preflight
@@ -91,7 +140,7 @@ jobs:
             SELECTED_PROMPT="prompt/v1.yaml"
           fi
 
-          python scripts/ci_workflow_checks.py preflight \
+          "$CI_PYTHON" scripts/ci_workflow_checks.py preflight \
             --baseline "$BASELINE_PATH" \
             --prompt "$SELECTED_PROMPT" \
             --dataset "$DATASET_PATH" \
@@ -113,7 +162,7 @@ jobs:
             exit 2
           fi
 
-          python scripts/validate_prompts.py \
+          "$CI_PYTHON" scripts/validate_prompts.py \
             --prompt "$VALIDATED_PROMPT" \
             --dataset "$DATASET_PATH"
           VAL_EXIT=$?
@@ -123,7 +172,7 @@ jobs:
             exit 2
           fi
 
-          python scripts/manage_baseline.py verify --baseline "$BASELINE_PATH"
+          "$CI_PYTHON" scripts/manage_baseline.py verify --baseline "$BASELINE_PATH"
           BASE_EXIT=$?
           if [ "$BASE_EXIT" -ne 0 ]; then
             echo "preflight_exit=2" >> "$GITHUB_OUTPUT"
@@ -142,7 +191,7 @@ jobs:
           BASELINE_DIGEST: "${{ steps.preflight.outputs.baseline_digest }}"
         run: |
           set +e
-          python scripts/ci_workflow_checks.py check-ollama-digest \
+          "$CI_PYTHON" scripts/ci_workflow_checks.py check-ollama-digest \
             --model "$MODEL_NAME" \
             --expected-digest "$BASELINE_DIGEST" \
             --ollama-host "$OLLAMA_HOST"
@@ -163,7 +212,7 @@ jobs:
           BASELINE_DIGEST: "${{ steps.preflight.outputs.baseline_digest }}"
         run: |
           set +e
-          python scripts/run_evaluation_ci.py \
+          "$CI_PYTHON" scripts/run_evaluation_ci.py \
             --prompt "$VALIDATED_PROMPT" \
             --dataset "$DATASET_PATH" \
             --model "$MODEL_NAME" \
@@ -195,7 +244,7 @@ jobs:
           LIVE_DIGEST: "${{ steps.ollama_health.outputs.live_digest }}"
         run: |
           set +e
-          python scripts/ci_workflow_checks.py post-verify \
+          "$CI_PYTHON" scripts/ci_workflow_checks.py post-verify \
             --baseline "$BASELINE_PATH" \
             --candidate "$CANDIDATE_JSON" \
             --expected-prompt-path "$VALIDATED_PROMPT" \
@@ -216,7 +265,7 @@ jobs:
         shell: bash
         run: |
           set +e
-          python scripts/check_regression.py \
+          "$CI_PYTHON" scripts/check_regression.py \
             --baseline-file "$BASELINE_PATH" \
             --candidate-file "$CANDIDATE_JSON" \
             --ignore-latency \
@@ -242,7 +291,7 @@ jobs:
 
       - name: Publish evaluation and regression summary
         if: always()
-        shell: bash
+        shell: powershell
         env:
           PREFLIGHT_OUTCOME: "${{ steps.preflight.outcome }}"
           HEALTH_OUTCOME: "${{ steps.ollama_health.outcome }}"
@@ -250,30 +299,8 @@ jobs:
           POST_OUTCOME: "${{ steps.post_verify.outcome }}"
           GATE_EXIT: "${{ steps.regression_gate.outputs.gate_exit }}"
         run: |
-          python - <<'PY'
-          import os
-          from pathlib import Path
-          from scripts.ci_workflow_checks import render_github_step_summary, resolve_workflow_exit_code
-
-          summary_path = Path(os.environ["GITHUB_STEP_SUMMARY"])
-          eval_exit_raw = os.environ.get("EVAL_EXIT", "").strip()
-          gate_exit_raw = os.environ.get("GATE_EXIT", "").strip()
-
-          resolution = resolve_workflow_exit_code(
-              preflight_ok=(os.environ.get("PREFLIGHT_OUTCOME") == "success"),
-              health_ok=(os.environ.get("HEALTH_OUTCOME") == "success"),
-              eval_exit=int(eval_exit_raw) if eval_exit_raw.lstrip("-").isdigit() else None,
-              post_verify_ok=(os.environ.get("POST_OUTCOME") == "success"),
-              gate_exit=int(gate_exit_raw) if gate_exit_raw.lstrip("-").isdigit() else None,
-          )
-          rendered = render_github_step_summary(
-              resolution=resolution,
-              candidate_path=Path(os.environ["CANDIDATE_JSON"]),
-              regression_path=Path(os.environ["REGRESSION_JSON"]),
-          )
-          with open(summary_path, "a", encoding="utf-8") as f:
-              f.write(rendered)
-          PY
+          & .\scripts\ci_workflow_diagnostics.ps1 -Mode summary
+          exit $LASTEXITCODE
 
       - name: Upload CI evaluation and regression artifacts
         if: always()
@@ -291,7 +318,7 @@ jobs:
 
       - name: Enforce final regression gate exit code
         if: always()
-        shell: bash
+        shell: powershell
         env:
           PREFLIGHT_OUTCOME: "${{ steps.preflight.outcome }}"
           HEALTH_OUTCOME: "${{ steps.ollama_health.outcome }}"
@@ -299,19 +326,5 @@ jobs:
           POST_OUTCOME: "${{ steps.post_verify.outcome }}"
           GATE_EXIT: "${{ steps.regression_gate.outputs.gate_exit }}"
         run: |
-          python - <<'PY'
-          import os
-          from scripts.ci_workflow_checks import resolve_workflow_exit_code
-
-          eval_exit_raw = os.environ.get("EVAL_EXIT", "").strip()
-          gate_exit_raw = os.environ.get("GATE_EXIT", "").strip()
-          resolution = resolve_workflow_exit_code(
-              preflight_ok=(os.environ.get("PREFLIGHT_OUTCOME") == "success"),
-              health_ok=(os.environ.get("HEALTH_OUTCOME") == "success"),
-              eval_exit=int(eval_exit_raw) if eval_exit_raw.lstrip("-").isdigit() else None,
-              post_verify_ok=(os.environ.get("POST_OUTCOME") == "success"),
-              gate_exit=int(gate_exit_raw) if gate_exit_raw.lstrip("-").isdigit() else None,
-          )
-          print(f"{resolution['status']} -> exit {resolution['exit_code']}: {resolution['reason']}")
-          raise SystemExit(resolution["exit_code"])
-          PY
+          & .\scripts\ci_workflow_diagnostics.ps1 -Mode final
+          exit $LASTEXITCODE

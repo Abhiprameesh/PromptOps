@@ -86,6 +86,26 @@ Activate the project's virtual environment and install the required modules:
 
 ---
 
+## GitHub Actions CI
+
+PromptOps has two GitHub Actions workflows:
+
+- **PR Validation & Offline Checks** runs prompt and dataset validation, verifies baseline integrity, and runs the unit test suite on `ubuntu-latest`.
+- **Prompt Regression Gate (Self-Hosted Ollama)** runs the strict regression evaluation on the self-hosted Windows runner. The runner must have Python 3.12 installed for its service account under `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`, and Ollama running with the configured model available.
+
+The self-hosted workflow verifies the runner account's Python version, removes any old `.ci_venv`, and creates a fresh environment. It installs dependencies from the repository's `requirements.txt`, verifies the required imports, then adds that environment's `Scripts` directory to `GITHUB_PATH`. Evaluation steps invoke the venv interpreter explicitly. Always-run diagnostics select the venv when available and otherwise use the verified bootstrap interpreter; if neither is available, PowerShell writes an infrastructure summary and exits with code 2. The venv is ignored by Git. No username-specific path or administrator privileges are required.
+
+To validate the self-hosted workflow manually:
+
+1. Open **Actions** in GitHub and select **Prompt Regression Gate (Self-Hosted Ollama)**.
+2. Select **Run workflow**, choose the branch to validate, and leave the prompt at `prompt/v1.yaml` unless another prompt under `prompt/` is intended. Set the request timeout as needed (default: 300 seconds).
+3. Start the run. Check that the Python environment and dependency installation step succeeds before preflight, then review the run summary and uploaded artifacts.
+4. Confirm the final gate reports the expected result: pass (exit 0), regression detected (exit 1), or infrastructure/compatibility failure (exit 2).
+
+The offline PR workflow does not run model inference. The self-hosted regression workflow is restricted to manual dispatch and pushes to `main`; it does not run for pull requests.
+
+---
+
 ## How to Run
 
 ### 1. Run Evaluations via Terminal CLI
